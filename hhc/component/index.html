@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heavy Haul Configurator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style id="css">
+/* VOICE: shop-floor engineering tool, plain and exact, like a load engineer's weight sheet
+   IDEA: the Load Xpert weight sheet: side-view drawing over an axle-by-axle load table
+   PICTURE: the rig itself, drawn to scale, loads you drag along the deck
+   COLOUR and TYPE: white, ink #101418, heavy-equipment yellow on the tractor and the GVW slab; Manrope
+   LAYOUT: steps rail left, drawing + tables centre, properties right; stacks on narrow screens */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mute:light-dark(#5b6670,#9aa5b0);--line:light-dark(#d9dee3,#2a323a);--panel:light-dark(#f4f6f8,#171d23);--y:#ffd84a;--red:light-dark(#c1121f,#ff6b6f);--amb:light-dark(#8a5a00,#ffd84a);--metal:light-dark(#c9d0d6,#56616b);--load:light-dark(#e6eaee,#2c353e);--hub:light-dark(#ffffff,#101418);--sel:light-dark(#0b4f8a,#6fb4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:7px 12px;min-height:36px}
+button:hover{border-color:var(--mute)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--sel);outline-offset:1px}
+button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+button.y{background:var(--y);color:#101418;border-color:#e0b800;font-weight:700}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.ghost{border-color:transparent;background:none}
+button.danger{color:var(--red)}
+input,select,textarea{border:1px solid var(--line);border-radius:7px;background:var(--bg);padding:6px 8px;min-height:36px;width:100%;font-size:15px}
+input[type=checkbox]{width:18px;min-height:18px;accent-color:var(--ink)}
+label{display:block;font-size:13px;color:var(--mute);font-weight:600}
+label>input,label>select{margin-top:3px;color:var(--ink);font-weight:500}
+h2{font-size:15px;margin:0 0 8px;font-weight:800}
+h3{font-size:13px;margin:14px 0 6px;color:var(--mute);font-weight:700}
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px max(2vw,12px);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+.brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px;margin-right:auto}
+.brand i{display:block;width:26px;height:18px;background:var(--y);border:2px solid var(--ink);border-radius:3px 9px 3px 3px}
+.tabs,.seg{display:flex;gap:4px}.seg button{padding:5px 10px;min-height:32px;font-size:13px}
+#saveMsg{font-size:13px;color:var(--mute)}
+#saveMsg.dirty{color:var(--amb);font-weight:700}
+.grid{display:grid;grid-template-columns:250px minmax(0,1fr) 300px;gap:0;min-height:calc(100vh - 60px)}
+.rail{border-right:1px solid var(--line);padding:14px;background:var(--panel)}
+.props{border-left:1px solid var(--line);padding:14px;background:var(--panel)}
+.work{padding:14px max(1.5vw,12px);display:flex;flex-direction:column;gap:12px}
+.step{margin-bottom:16px}.step b.n{display:inline-block;background:var(--ink);color:var(--bg);font-size:11px;padding:2px 7px;border-radius:4px;margin-right:6px;letter-spacing:.02em}
+.step label{margin-top:6px}
+.list{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.list button{text-align:left;display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:14px}
+.list button span{color:var(--mute);font-size:12.5px;white-space:nowrap}
+.list button.sel{border-color:var(--sel);box-shadow:inset 3px 0 0 var(--sel)}
+.cfglist{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--bg);margin-top:6px}
+.cfglist button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;font-size:13.5px;min-height:34px;padding:6px 10px}
+.cfglist button.sel{background:var(--y);color:#101418;font-weight:700}
+.toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.toolbar .sp{flex:1}
+.namerow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.namerow input{font-size:22px;font-weight:800;border-color:transparent;padding:2px 6px;max-width:520px;background:transparent}
+.namerow input:hover,.namerow input:focus{border-color:var(--line)}
+.warn{border:1px solid var(--y);background:color-mix(in srgb,var(--y) 18%,var(--bg));border-radius:8px;padding:8px 12px;font-size:13.5px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.warn.err{border-color:var(--red);background:color-mix(in srgb,var(--red) 10%,var(--bg))}
+.figwrap{border:1px solid var(--line);border-radius:10px;background:var(--bg);position:relative;overflow:hidden}
+#fig{display:block;width:100%;touch-action:none;user-select:none}
+#fig3{display:block;width:100%;touch-action:none;cursor:grab}#fig3:active{cursor:grabbing}
+.ov3{position:absolute;inset:0;pointer-events:none}
+.ov3 button{pointer-events:auto;background:var(--bg);box-shadow:0 1px 4px rgba(0,0,0,.12);font-weight:700}
+.ovl{position:absolute;left:12px;top:12px}.ovr{position:absolute;right:12px;top:12px}.ovz{position:absolute;right:12px;bottom:34px;display:flex;gap:6px}
+.ovz button{width:40px;height:40px;padding:0;font-size:20px;line-height:1}
+.menu{pointer-events:auto;margin-top:6px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.14);display:flex;flex-direction:column;gap:8px;min-width:250px}
+.menu label{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:13.5px;font-weight:600}
+
+.fighint{display:block;text-align:right;padding:0 10px 6px;font-size:12px;color:var(--mute)}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.key{border:1px solid var(--line);border-radius:9px;padding:8px 11px}
+.key small{display:block;font-size:12px;color:var(--mute);font-weight:600}
+.key b{font-size:clamp(17px,1.6vw,21px);font-weight:800;white-space:nowrap;display:block;line-height:1.25}.key b.wrap{white-space:normal}
+.key.slab{background:var(--y);border-color:var(--y);color:#101418}.key.slab small{color:#3a3a2a}
+.key em{font-style:normal;font-size:12px;display:block}
+.ok{color:var(--ink)}.pm{color:var(--amb);font-weight:700}.ov{color:var(--red);font-weight:800}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px}
+.card>h2{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--bg)}
+thead th{font-size:12px;color:var(--mute);font-weight:700}
+tr.tot td{font-weight:800;border-top:2px solid var(--ink)}
+td.ov{background:color-mix(in srgb,var(--red) 12%,transparent)}
+td.pm{background:color-mix(in srgb,var(--y) 25%,transparent)}
+.muted{color:var(--mute)}.small{font-size:12.5px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.props .row2,.props .row3{margin-top:6px}
+.axt td,.axt th{padding:3px 4px}.axt input{min-height:30px;padding:3px 5px;font-size:13.5px;text-align:right}
+.axt td:first-child{position:static}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.mp{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:start}
+.mp .big{font-size:24px;font-weight:800}
+.inv{padding:14px max(2vw,12px);display:flex;flex-direction:column;gap:12px}
+.inv table td,.inv table th{text-align:left}.inv td.r,.inv th.r{text-align:right}
+.inv td input,.inv td select{min-height:32px;padding:3px 6px;font-size:13.5px}.inv td select{min-width:128px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);border-radius:99px;padding:4px 12px;font-size:13px}
+.chip b{font-weight:800;margin-right:4px}
+.addrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;align-items:end;padding:10px;border:1px dashed var(--line);border-radius:10px}
+.empty{padding:20px;text-align:center;color:var(--mute)}
+/* svg */
+.gnd{stroke:var(--mute);stroke-width:1.2}
+.paint{fill:var(--y);stroke:#101418;stroke-width:1.2}
+.metal{fill:var(--metal);stroke:var(--ink);stroke-width:1}
+.ink{fill:var(--ink)}.hub{fill:var(--hub)}.glass{fill:light-dark(#dfe9f1,#33404c);stroke:#101418;stroke-width:1}
+.ld{fill:var(--load);stroke:var(--ink);stroke-width:1.3;cursor:grab}
+.ld.acc{fill:light-dark(#f2f2f2,#232a31);stroke-dasharray:4 3}
+.ld.sel{stroke:var(--sel);stroke-width:2.6}
+.ut{cursor:pointer}.ut.sel .metal,.ut.sel .paint{stroke:var(--sel);stroke-width:2.4}
+.dim{stroke:var(--mute);stroke-width:1;fill:none}
+.tx{fill:var(--ink);font:600 12px Manrope,sans-serif}.txs{fill:var(--mute);font:600 11px Manrope,sans-serif}
+.txb{fill:var(--ink);font:800 13px Manrope,sans-serif}
+.txov{fill:var(--red);font:800 13px Manrope,sans-serif}.txpm{fill:var(--amb);font:800 13px Manrope,sans-serif}
+.hdl{fill:var(--sel);cursor:ew-resize}.beam{fill:light-dark(#9aa5ad,#3e4950);stroke:var(--ink);stroke-width:.8}.dk{fill:var(--ink)}.tele{fill:light-dark(#b3bcc3,#55616a);stroke:var(--ink);stroke-width:.8}.rail{fill:light-dark(#aeb7be,#4a565e);stroke:var(--ink);stroke-width:1}.jl{stroke:var(--ink);stroke-width:1.4}
+.lifted{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:3 2}
+@media(max-width:1180px){.grid{grid-template-columns:240px minmax(0,1fr)}.props{grid-column:1/-1;border-left:0;border-top:1px solid var(--line)}}
+.top{}@media(max-width:600px){.top{position:static}.fighint{display:none}.ovz{bottom:12px}}@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.rail{border-right:0;border-bottom:1px solid var(--line)}.namerow input{font-size:18px}.row3{grid-template-columns:1fr 1fr}}
+@media(prefers-reduced-motion:no-preference){.key b{transition:color .2s}}
+</style>
+</head>
+<body>
+<template id="shell">
+<header class="top">
+  <div class="brand"><i></i>Heavy Haul Configurator</div>
+  <nav class="tabs" aria-label="Views"><button data-view="config">Configure</button><button data-view="inv">Inventory</button></nav>
+  <div class="seg" aria-label="Units"><button data-u="US">ft · lb</button><button data-u="metric">m · kg</button></div>
+  <span id="saveMsg"></span><button id="saveBtn" class="primary">Save</button>
+</header>
+<div id="vConfig" class="grid">
+  <aside class="rail" id="rail"></aside>
+  <section class="work">
+    <div class="toolbar">
+      <div class="seg"><button data-vw="3d">3D view</button><button data-vw="side">Side view</button><button data-vw="top">Top view</button></div>
+      <button id="dimBtn">Dimensions</button>
+      <button id="undoBtn" title="Undo (Ctrl+Z)">Undo</button>
+      <span class="sp"></span>
+      <button id="dupBtn">Duplicate</button>
+      <button id="tmplBtn" title="Copy this rig's geometry back to the tractor and trailer records">Update inventory</button>
+      <button id="printBtn" class="y">Export weight sheet</button>
+    </div>
+    <div class="namerow"><input id="cfgName" aria-label="Configuration name"><span class="muted small" id="cfgSub"></span></div>
+    <div id="warns"></div>
+    <div class="figwrap"><svg id="fig" role="img" aria-label="Side view of the rig with axle loads"></svg><canvas id="fig3" hidden aria-label="3D view of the rig"></canvas>
+    <div class="ov3" id="ov3" hidden><div class="ovl"><button id="dispBtn">Display</button><div id="dispMenu" class="menu" hidden>
+      <label><input type="checkbox" data-d3="env"> Legal envelope 8′ 6″ wide × 13′ 6″ high</label>
+      <label><input type="checkbox" data-d3="pct"> Axle groups as % of permit limit</label>
+      <label><input type="checkbox" data-d3="lbl"> Load labels</label>
+      <label><input type="checkbox" data-d3="ghost"> See-through tractor</label>
+      <button id="v3reset">Reset view</button></div></div>
+      <div class="ovr"><button id="chgEq">Change equipment</button></div>
+      <div class="ovz"><button id="zIn" aria-label="Zoom in">+</button><button id="zOut" aria-label="Zoom out">−</button></div></div><span class="fighint" id="fighint"></span></div>
+    <div class="keys" id="keys"></div>
+    <div class="card"><h2>Axle loads <span class="muted small" id="axNote"></span></h2><div class="scroll" id="axTable"></div></div>
+    <div class="card" id="mpCard"></div>
+    <div class="card" id="brCard"></div>
+    <div class="card"><h2>Units</h2><div class="scroll" id="unitTable"></div></div>
+    <div class="card"><h2>Limit settings</h2><div id="limits"></div></div>
+  </section>
+  <aside class="props" id="props"></aside>
+</div>
+<div id="vInv" class="inv" hidden></div>
+</template>
+<div id="app"><p style="padding:24px;font:15px Manrope,sans-serif;color:#5b6670">Loading the configurator…</p></div>
+<script type="application/json" id="state">{}</script>
+<script id="appjs">
+window.__boot=function(){
+{
+const D=document,$=s=>D.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const SRC={css:$('#css').textContent,shell:$('#shell').innerHTML,js:$('#appjs').textContent};
+let S=JSON.parse($('#state').textContent);
+$('#app').innerHTML=SRC.shell;
+const GAP=108, STAT=['Available','Assigned','In shop','Out of service'], DECKS=['Flatbed','Stretch flatbed','Stepdeck','Double drop','RGN','Stretch RGN','Drop side lowboy','Lowboy','Beam'];
+const KINDN={tractor:'Tractor',jeep:'Jeep',trailer:'Trailer',booster:'Booster'};
+let ui={view:'config',cfg:null,sel:null,vw:'3d',dims:true,mode:'permit',inv:'tractors',q:'',cq:'',showBr:false,showAll:false};
+try{Object.assign(ui,JSON.parse(localStorage.getItem('hhc-ui')||'{}'))}catch(e){}
+function migrate(){S.trailers.forEach(t=>{t.type=normType(t.type);(t.units||[]).forEach(u=>{if(u.deckType)u.deckType=normType(u.deckType)})});S.configs.forEach(c=>c.units.forEach(u=>{if(u.kind==='trailer')u.deckType=normType(u.deckType)}))}
+migrate();
+if(!S.configs.find(c=>c.id===ui.cfg))ui.cfg=S.configs[0]?.id||null;
+let dirty=false,undo=[],ART=null,DL=null,saving=false;
+const uid=p=>p+Math.random().toString(36).slice(2,9);
+const cur=()=>S.configs.find(c=>c.id===ui.cfg);
+function keepUI(){try{localStorage.setItem('hhc-ui',JSON.stringify({view:ui.view,cfg:ui.cfg,vw:ui.vw,dims:ui.dims,mode:ui.mode,inv:ui.inv}))}catch(e){}}
+
+/* ---------- units ---------- */
+const US=()=>S.settings.units!=='metric';
+function fL(i,compact){if(i==null||!isFinite(i))return '–';if(!US())return (i*0.0254).toFixed(2)+' m';const n=i<0;let a=Math.round(Math.abs(i));const ft=Math.floor(a/12),inch=a%12;return (n?'−':'')+ft+'′'+(inch?(compact?'':' ')+inch+'″':'')}
+const fN=lb=>!isFinite(lb)?'–':Math.round(US()?lb:lb*0.45359237).toLocaleString();
+const fW=lb=>fN(lb)+(US()?' lb':' kg');
+const wU=()=>US()?'lb':'kg', lU=()=>US()?'ft-in':'m';
+function lv(i){if(i==null)return '';if(!US())return (i*0.0254).toFixed(3);const n=i<0;let a=Math.round(Math.abs(i));return (n?'-':'')+Math.floor(a/12)+'-'+(a%12)}
+function pL(s){s=String(s??'').trim();if(!s)return null;if(!US()){const v=parseFloat(s.replace(',','.'));return isNaN(v)?null:v/0.0254}
+  let n=/^[-−]/.test(s);if(n)s=s.slice(1).trim();let m,v;
+  if((m=s.match(/^(\d+(?:\.\d+)?)\s*(?:ft|'|′|-|\s)\s*(\d+(?:\.\d+)?)?\s*(?:in|"|″)?$/i)))v=parseFloat(m[1])*12+(m[2]?parseFloat(m[2]):0);
+  else if((m=s.match(/^(\d+(?:\.\d+)?)\s*(?:in|"|″)$/i)))v=parseFloat(m[1]);
+  else if((m=s.match(/^(\d+(?:\.\d+)?)$/)))v=parseFloat(m[1])*12;else return null;return n?-v:v}
+const wv=lb=>lb==null?'':Math.round(US()?lb:lb*0.45359237);
+function pW(s){const v=parseFloat(String(s).replace(/[, ]/g,''));return isNaN(v)?null:(US()?v:v/0.45359237)}
+
+/* ---------- geometry ---------- */
+function refsOf(c){const r=[];let x=0;c.units.forEach(u=>{r.push(x);x+=(u.hitch??0)});return r}
+function analyze(c){
+  const refs=refsOf(c),groups=[];
+  c.units.forEach((u,ui)=>{const steerX=ui===0?Math.min(...u.axles.map(a=>a.x)):null;
+    const ax=u.axles.map((a,ai)=>({ui,ai,a,X:refs[ui]+a.x,steer:ui===0&&a.x===steerX})).sort((p,q)=>p.X-q.X);
+    let g=null;ax.forEach(o=>{if(!g||o.X-g.ax[g.ax.length-1].X>GAP||o.steer||g.ax[0].steer){g={ui,ax:[]};groups.push(g)}g.ax.push(o)})});
+  groups.sort((a,b)=>a.ax[0].X-b.ax[0].X);
+  const axles=groups.flatMap(g=>g.ax).sort((p,q)=>p.X-q.X);axles.forEach((o,i)=>o.n=i+1);
+  groups.forEach((g,i)=>{g.n=i+1;g.down=g.ax.filter(o=>!o.a.lift);g.k=g.down.length;g.Xc=g.k?g.down.reduce((s,o)=>s+o.X,0)/g.k:null;g.steer=g.ax[0].steer});
+  return {refs,groups,axles};
+}
+function normType(t){return t==='Lowboy (jeep/booster)'?'Lowboy':(t||'Stepdeck')}
+const DETACH=['RGN','Stretch RGN','Drop side lowboy','Lowboy','Beam'];
+function profile(u,cplTop){
+  const d=u.deck||{},t=normType(u.deckType),F=u.front??-36,R=u.rear??500,xs=u.axles.map(a=>a.x).sort((a,b)=>a-b);
+  const A1=xs.length?xs[0]:R-80;let k=0;while(k+1<xs.length&&xs[k+1]-xs[k]<=108)k++;const flips=xs.slice(k+1);
+  const td=Math.max(30,...u.axles.map(a=>a.td||40)),hi=d.hi??(cplTop+12),rd=d.rd??Math.max(34,Math.round(td+3));
+  const parts=[],lines=[],legs=[],B=(b,col,y)=>parts.push({b,col,y});let deck;
+  if(t==='Flatbed'||t==='Stretch flatbed'){const T=d.hi??Math.max(cplTop+10,Math.round(td+16));
+    B([[F+4,T-6,T-10],[40,T-6,T-24],[A1-64,T-6,T-24],[A1-28,T-6,T-12],[R-4,T-6,T-12]],'beam','c');
+    B([[F,T-6,cplTop],[60,T-6,cplTop]],'dk','n');B([[F,T,T-6],[R,T,T-6]],'deck','w');
+    if(t==='Stretch flatbed'){const m=(40+A1-64)/2;B([[m-70,T,T-6],[m+70,T,T-6]],'tele','w');lines.push({x:m-70,z0:T-24,z1:T,y:'w'},{x:m+70,z0:T-24,z1:T,y:'w'})}
+    legs.push({x:110,top:T-10});deck=[[F,T],[R,T]]}
+  else if(t==='Stepdeck'){const nk=d.neck??120,lo=d.lo??40;
+    B([[F+4,hi-6,hi-12],[nk-12,hi-6,lo-18],[nk+8,lo-6,lo-18],[A1-48,lo-6,lo-18],[A1-26,lo-6,lo-10],[R-4,lo-6,lo-10]],'beam','c');
+    B([[F,hi-6,cplTop],[nk-30,hi-6,cplTop]],'dk','n');B([[F,hi,hi-6],[nk,hi,hi-6],[nk+8,lo,lo-6],[R,lo,lo-6]],'deck','w');
+    legs.push({x:nk-36,top:hi-12});deck=[[F,hi],[nk,hi],[nk+8,lo],[R,lo]]}
+  else if(t==='Double drop'){const nk=d.neck??120,lo=d.lo??22;let we=Math.min(A1-56,R-70);if(we<nk+80)we=nk+80;
+    B([[F,hi-6,cplTop],[nk-30,hi-6,cplTop]],'dk','n');
+    B([[F,hi,hi-6],[nk,hi,hi-10],[nk+18,lo,lo-16],[we,lo,lo-16],[we+18,rd,rd-8],[R,rd,rd-8]],'deck','w');
+    B([[nk+18,lo+3,lo-16],[we,lo+3,lo-16]],'rail','r');legs.push({x:nk-36,top:hi-6});
+    deck=[[F,hi],[nk,hi],[nk+18,lo],[we,lo],[we+18,rd],[R,rd]]}
+  else{const J=d.neck??110,lo=d.lo??(t==='Lowboy'?24:22),big=t==='Lowboy'||t==='Beam',NT=hi+(big?10:6),wt=big?20:14;let we=Math.min(A1-56,R-70);if(we<J+80)we=J+80;
+    B([[F,NT,cplTop],[36,NT,cplTop],[60,NT-4,cplTop-6],[86,lo+34,lo+8],[J,lo+14,lo-2]],'deck','n');
+    B([[6,NT-7,NT-13],[J-36,lo+24,lo+18]],'dk','cyl');
+    B([[J,lo,lo-wt],[we,lo,lo-wt],[we+18,rd,rd-8],[R,rd,rd-8]],'deck','w');lines.push({x:J,z0:lo-wt,z1:lo+14,y:'w'});
+    if(t==='Stretch RGN'){const m=(J+we)/2;B([[m-72,lo,lo-wt],[m+72,lo,lo-wt]],'tele','w');lines.push({x:m-72,z0:lo-wt,z1:lo,y:'w'},{x:m+72,z0:lo-wt,z1:lo,y:'w'})}
+    if(t==='Drop side lowboy')B([[J+4,lo+12,lo-wt],[we,lo+12,lo-wt],[we+18,rd+2,rd-8]],'rail','r');
+    if(t==='Lowboy')B([[J+4,lo+5,lo-wt],[we,lo+5,lo-wt]],'rail','r');
+    if(t==='Beam'){B([[J+6,lo+16,lo-wt],[J+30,lo+30,lo-wt],[we-24,lo+30,lo-wt],[we,lo+16,lo-wt]],'rail','r');for(let x=J+54;x<we-30;x+=48)lines.push({x,z0:lo-wt,z1:lo+30,y:'r'})}
+    deck=[[F,NT],[36,NT],[J-2,lo+14],[J,lo],[we,lo],[we+18,rd],[R,rd]]}
+  flips.forEach(fx=>{const a=Math.min(R-30,fx-60);B([[a,rd-2,rd-10],[fx+16,td/2+8,td/2]],'dk','c')});
+  return{deck,parts,lines,legs,t};
+}
+function deckOf(u,cplTop){return profile(u,cplTop).deck}
+const cplTopOf=(c,i)=>i>0&&c.units[i-1].kind==='jeep'?64:50;
+function topAt(p,x){if(x<=p[0][0])return p[0][1];for(let i=1;i<p.length;i++)if(x<=p[i][0]){const[a,b]=[p[i-1],p[i]];return b[0]===a[0]?Math.max(a[1],b[1]):a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])}return p[p.length-1][1]}
+function baseOf(c,l){const u=c.units[l.ui];if(!u)return 40;if(u.kind==='trailer'){const p=deckOf(u,cplTopOf(c,l.ui));let m=Math.max(topAt(p,l.x),topAt(p,l.x+l.len));p.forEach(q=>{if(q[0]>l.x&&q[0]<l.x+l.len)m=Math.max(m,q[1])});return m}return{tractor:44,jeep:60,booster:50}[u.kind]||44}
+
+/* ---------- statics: rigid units on equalized axle-group springs, pinned at couplings ---------- */
+function gauss(M,f){const n=f.length;for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;if(Math.abs(M[p][c])<1e-9)return null;[M[c],M[p]]=[M[p],M[c]];[f[c],f[p]]=[f[p],f[c]];for(let r=c+1;r<n;r++){const k=M[r][c]/M[c][c];if(!k)continue;for(let j=c;j<n;j++)M[r][j]-=k*M[c][j];f[r]-=k*f[c]}}const x=new Array(n).fill(0);for(let r=n-1;r>=0;r--){let s=f[r];for(let j=r+1;j<n;j++)s-=M[r][j]*x[j];x[r]=s/M[r][r]}return x}
+const jointOf=u=>u.joint||(u.kind==='booster'?'rigid':'pin');
+function solve(c,A,P){
+  const B=c.units.length,rig=[];for(let i=1;i<B;i++)if(jointOf(c.units[i])==='rigid')rig.push(i);const n=3*B-1+rig.length,{refs,groups}=A,M=Array.from({length:n},()=>new Array(n).fill(0)),f=new Array(n).fill(0);
+  for(const g of groups){if(!g.k)continue;const i=g.ui,t=(g.Xc-refs[i])/100;M[2*i][2*i]+=g.k;M[2*i][2*i+1]+=g.k*t;M[2*i+1][2*i]+=g.k*t;M[2*i+1][2*i+1]+=g.k*t*t}
+  for(const p of P){const i=p.ui,t=(p.X-refs[i])/100;f[2*i]+=p.P;f[2*i+1]+=p.P*t}
+  for(let i=1;i<B;i++){const r=2*B+i-1,t=(refs[i]-refs[i-1])/100;[[2*i-2,1],[2*i-1,t],[2*i,-1]].forEach(([j,v])=>{M[r][j]=v;M[j][r]=v})}
+  rig.forEach((i,k)=>{const r=3*B-1+k;[[2*i-1,1],[2*i+1,-1]].forEach(([j,v])=>{M[r][j]=v;M[j][r]=v})});
+  const u=gauss(M,f);if(!u)return null;
+  return groups.map(g=>g.k?g.k*(u[2*g.ui]+u[2*g.ui+1]*(g.Xc-refs[g.ui])/100):0);
+}
+function ptsOf(c,A,kind){const P=[];if(kind==='tare')c.units.forEach((u,ui)=>P.push({ui,X:A.refs[ui]+(u.tareCG||0),P:u.tare||0}));else c.loads.forEach(l=>{if(kind&&l.kind!==kind)return;if(!c.units[l.ui])return;P.push({ui:l.ui,X:A.refs[l.ui]+l.x+(l.cg??l.len/2),P:l.w||0})});return P}
+const bW=(L,N)=>Math.round((500*(L*N/(N-1)+12*N+36)-0.01)/500)*500;
+function legalOf(g){const k=g.k;if(!k)return Infinity;if(k===1)return 20000;const L=g.down[k-1].X-g.down[0].X;if(k===2)return L<=40?20000:L<=96?34000:Math.min(40000,bW(Math.round(L/12),2));return bW(Math.round(L/12),k)}
+function permitOf(g){const p=S.settings.permit,k=g.k;if(!k)return Infinity;return k===1?p.single:k===2?p.tandem:k===3?p.tridem:p.tridem+(k-3)*p.perAxleOver3}
+function tireOf(o){const s=S.settings;return (o.a.tires||4)*(o.a.tw||11)*(o.steer?s.steerLbPerIn:s.tireLbPerIn)}
+function calc(c){
+  const A=analyze(c);A.err=null;
+  const R={};for(const k of['tare','acc','payload']){const P=ptsOf(c,A,k);const F=solve(c,A,P.length?P:[{ui:0,X:0,P:0}]);if(!F){A.err='This rig is not stable: a unit has no axles on the ground. Lower an axle or check the couplings.';return A}R[k]=F}
+  const s=S.settings;let gross=0;
+  A.groups.forEach((g,i)=>{g.tare=R.tare[i];g.acc=R.acc[i];g.pay=R.payload[i];g.tot=g.tare+g.acc+g.pay;gross+=g.tot;
+    g.legal=legalOf(g);g.rating=g.down.reduce((t,o)=>t+(o.a.lim||0),0);g.tire=g.down.reduce((t,o)=>t+tireOf(o),0);g.prof=permitOf(g);
+    g.permit=Math.min(g.rating||Infinity,g.tire,g.prof);g.bind=g.permit===g.rating?'rating':g.permit===g.tire?'tires':'permit';
+    g.st=g.tot>g.permit+0.5?'ov':g.tot>g.legal+0.5?'pm':'ok';if(g.tot<-0.5)g.st='ov';
+    g.ax.forEach(o=>o.load=o.a.lift?0:g.tot/g.k)});
+  A.gross=gross;
+  const all=[...ptsOf(c,A,'tare'),...ptsOf(c,A,null)],tot=all.reduce((t,p)=>t+p.P,0);
+  A.cpl=c.units.map((u,i)=>{if(!i)return null;let s=0;all.forEach(p=>{if(p.ui>=i)s+=p.P});A.groups.forEach(g=>{if(g.ui>=i)s-=g.tot});return s});
+  A.unitW=c.units.map((u,i)=>({tare:u.tare||0,acc:c.loads.filter(l=>l.ui===i&&l.kind==='acc').reduce((t,l)=>t+l.w,0),pay:c.loads.filter(l=>l.ui===i&&l.kind==='payload').reduce((t,l)=>t+l.w,0)}));
+  A.cgX=tot?all.reduce((t,p)=>t+p.P*p.X,0)/tot:0;
+  const hts=c.units.map(u=>({tractor:44,jeep:36,trailer:30,booster:30}[u.kind]||30));
+  let mz=0;c.units.forEach((u,i)=>mz+=(u.tare||0)*hts[i]);c.loads.forEach(l=>{if(c.units[l.ui])mz+=l.w*(baseOf(c,l)+l.ht/2)});A.cgZ=tot?mz/tot:0;
+  // bridge formula
+  const dn=A.axles.filter(o=>!o.a.lift);A.br=[];
+  for(let i=0;i<dn.length;i++)for(let j=i+1;j<dn.length;j++){const N=j-i+1,Lin=dn[j].X-dn[i].X,L=Math.round(Lin/12);let W;
+    if(N===2&&Lin<=40)W=20000;else if(N===2&&Lin<=96)W=34000;else W=bW(L,N);
+    if(N===4&&L>=36&&dn[i+1].X-dn[i].X<=96&&dn[j].X-dn[j-1].X<=96)W=Math.max(W,68000);
+    let act=0;for(let k=i;k<=j;k++)act+=dn[k].load;A.br.push({a:dn[i].n,b:dn[j].n,N,L,W,act,over:act-W})}
+  A.brBad=A.br.filter(b=>b.over>0.5);
+  // dimensions
+  let lo=Infinity,hi=-Infinity,w=0,h=0;c.units.forEach((u,i)=>{lo=Math.min(lo,A.refs[i]+(u.front??0));hi=Math.max(hi,A.refs[i]+(u.rear??0));w=Math.max(w,u.width||102)});
+  A.axles.forEach(o=>{hi=Math.max(hi,o.X+20)});
+  c.loads.forEach(l=>{if(!c.units[l.ui])return;const x=A.refs[l.ui]+l.x;lo=Math.min(lo,x);hi=Math.max(hi,x+l.len);w=Math.max(w,l.wid||0);h=Math.max(h,baseOf(c,l)+l.ht)});
+  A.front=lo;A.rear=hi;A.len=hi-lo;A.wid=w;A.ht=h;
+  A.status=A.groups.some(g=>g.st==='ov')||(s.permit.gross>0&&gross>s.permit.gross)?'ov':(A.groups.some(g=>g.st==='pm')||A.brBad.length||gross>s.legal.gross||w>102||h>162)?'pm':'ok';
+  return A;
+}
+/* group totals for a quick linear probe */
+function probe(c){const A=analyze(c);const F=solve(c,A,[...ptsOf(c,A,'tare'),...ptsOf(c,A,null)]);return F?{A,F}:null}
+function maxPay(c,l,x,A){
+  const sv={w:l.w,x:l.x};if(x!=null)l.x=x;l.w=0;const b=probe(c);l.w=1;const u=probe(c);l.w=sv.w;l.x=sv.x;if(!b||!u)return null;
+  A=A||calc(c);const lim=[];
+  b.A.groups.forEach((g,i)=>{const G=A.groups[i];const L=ui.mode==='legal'?G.legal:G.permit;lim.push({grp:1,c0:b.F[i],c1:u.F[i]-b.F[i],max:L,why:`axle group #${g.n} ${ui.mode==='legal'?'legal limit':G.bind==='tires'?'tire limit':G.bind==='rating'?'axle rating':'permit limit'}`})});
+  const g0=b.F.reduce((t,v)=>t+v,0),g1=u.F.reduce((t,v)=>t+v,0)-g0;
+  if(ui.mode==='legal'){lim.push({c0:g0,c1:g1,max:S.settings.legal.gross,why:'80,000 lb gross'});
+    const dn=b.A.axles.filter(o=>!o.a.lift),gi=o=>b.A.groups.findIndex(g=>g.ax.includes(o)),per=(F,o)=>{const g=b.A.groups[gi(o)];return F[gi(o)]/g.k};
+    for(let i=0;i<dn.length;i++)for(let j=i+1;j<dn.length;j++){const r=A.br.find(q=>q.a===dn[i].n&&q.b===dn[j].n);if(!r)continue;let c0=0,c1=0;for(let k=i;k<=j;k++){c0+=per(b.F,dn[k]);c1+=per(u.F,dn[k])-per(b.F,dn[k])}lim.push({c0,c1,max:r.W,why:`bridge formula axles ${r.a}–${r.b}`})}}
+  else if(S.settings.permit.gross>0)lim.push({c0:g0,c1:g1,max:S.settings.permit.gross,why:'permit gross limit'});
+  let w=Infinity,why='',pre=null;
+  lim.forEach(q=>{if(q.c1>1e-9){const v=(q.max-q.c0)/q.c1;if(v<w){w=v;why=q.why}}else if(q.c0>q.max+0.5)pre=q.why;
+    if(q.grp&&q.c1<-1e-9){const v=q.c0/(-q.c1);if(v<w){w=v;why=q.why.replace(/ (legal|permit|tire|axle).*$/,'')+' lifting off'}}});
+  if(pre)return{w:0,why:pre+' is already over before this load'};
+  return{w:Math.max(0,w),why}
+}
+
+/* ---------- state helpers ---------- */
+function touch(){dirty=true;paintSave()}
+function push(){undo.push(JSON.stringify(S));if(undo.length>40)undo.shift()}
+function commit(fn){push();fn();touch();render()}
+function defTractor(id,tare,n){if(n===4)return{kind:'tractor',label:id||'Tractor',tare:tare||21500,tareCG:110,axles:[{x:0,lim:12000,tires:2,tw:11,lift:false},{x:186,lim:20000,tires:2,tw:10.04,lift:false},{x:240,lim:20000,tires:4,tw:11,lift:false},{x:294,lim:20000,tires:4,tw:11,lift:false}],hitch:261,front:-42,rear:334};return{kind:'tractor',label:id||'Tractor',tare:tare||19500,tareCG:109,axles:[{x:0,lim:12000,tires:2,tw:11,lift:false},{x:210,lim:20000,tires:4,tw:11,lift:false},{x:264,lim:20000,tires:4,tw:11,lift:false}],hitch:231,front:-42,rear:304}}
+function defTrailer(t){const n=t?.axles||3,last=528,ax=[];for(let i=0;i<n;i++)ax.push({x:last-(n-1-i)*54,lim:20000,tires:4,tw:11,lift:false});return[{kind:'trailer',label:t?.id||'Trailer',tare:t?.tare||20000,tareCG:Math.round(.55*(last-27*(n-1))),axles:ax,hitch:null,front:-36,rear:last+30,deckType:t?.type||'Stepdeck',width:t?.width||102}]}
+function newConfig(trId,tlId){
+  const tr=S.tractors.find(t=>t.id===trId),tl=S.trailers.find(t=>t.id===tlId),as=[];
+  const tu=tr?.unit?clone(tr.unit):(as.push('tractor axle spacing','fifth wheel position'),defTractor(trId,tr?.tare,tr?.csvAxles));tu.label=trId||'Tractor';if(tr?.tare)tu.tare=tr.tare;else if(!tr?.unit)as.push('tractor tare');
+  let tl2=[];if(tlId){tl2=tl?.units?clone(tl.units):(as.push('trailer axle spacing'),defTrailer(tl));const m=tl2.find(u=>u.kind==='trailer');if(m){m.label=tlId;if(tl?.type)m.deckType=tl.type;if(tl?.width)m.width=tl.width;if(tl?.capTons)m.cap=tl.capTons*2000;if(m.assumedGeo){as.push('trailer axle spacing (built from the inventory list)');delete m.assumedGeo}}}
+  if(tu.hitch==null)tu.hitch=Math.round((tu.axles[tu.axles.length-1].x+tu.axles[Math.max(1,tu.axles.length-2)].x)/2-6);
+  const c={id:uid('c'),name:[trId,tlId].filter(Boolean).join(' + ')||'New rig',tractor:trId||null,trailer:tlId||null,units:[tu,...tl2],loads:[],notes:'',assumed:as,sheet:null};
+  S.configs.unshift(c);ui.cfg=c.id;ui.sel=null;
+}
+const mainIdx=c=>{const i=c.units.findIndex(u=>u.kind==='trailer');return i<0?c.units.length-1:i};
+function addLoad(kind){const c=cur();if(!c)return;const i=kind==='acc'?0:mainIdx(c),u=c.units[i],n=c.loads.length+1;
+  let l;if(kind==='acc'){const m=mainIdx(c),mu=c.units[m];l={id:uid('l'),name:'Chains & binders',kind:'acc',w:500,len:36,wid:36,ht:18,shape:'box',ui:m,x:Math.round((mu.rear??200)-48),cg:null}}
+  else{const p=u.kind==='trailer'?deckOf(u,cplTopOf(c,i)):[[0,40],[200,40]];let best=null;for(let k=1;k<p.length;k++)if(p[k][1]===p[k-1][1]&&p[k][0]-p[k-1][0]>24&&(!best||p[k][1]<best[1]||(p[k][1]===best[1]&&p[k][0]-p[k-1][0]>best[2])))best=[p[k-1][0],p[k][1],p[k][0]-p[k-1][0]];
+    const len=Math.min(240,best?best[2]-12:240);l={id:uid('l'),name:'L'+n,kind:'payload',w:40000,len,wid:102,ht:96,shape:'box',ui:i,x:Math.round(best?best[0]+(best[2]-len)/2:0),cg:null}}
+  commit(()=>{c.loads.push(l);ui.sel={t:'load',id:l.id}})}
+
+/* ---------- drawing ---------- */
+function drawSide(c,A,W,opt={}){
+  const pad=18,topIn=Math.max(160,A.ht+10),x0=Math.min(A.front,0)-24,x1=A.rear+24,s=Math.min((W-2*pad)/(x1-x0),2.2);
+  const above=opt.dims?44:14,below=opt.dims?118:78,gy=above+topIn*s,H=gy+below;
+  const X=x=>((x-x0)*s+pad).toFixed(1),Y=y=>(gy-y*s).toFixed(1),P=(x,y)=>X(x)+','+Y(y);
+  const poly=(pts,cls,ex='')=>`<polygon class="${cls}" points="${pts.map(p=>P(p[0],p[1])).join(' ')}" ${ex}/>`;
+  const rect=(a,b,y0,y1,cls)=>poly([[a,y0],[b,y0],[b,y1],[a,y1]],cls);
+  const R=20;let o='';
+  const wheel=(Xa,lift,rr=R)=>{const yy=lift?rr+7:rr;return lift?`<circle class="lifted" cx="${X(Xa)}" cy="${Y(yy)}" r="${(rr*s).toFixed(1)}"/>`:`<circle class="ink" cx="${X(Xa)}" cy="${Y(yy)}" r="${(rr*s).toFixed(1)}"/><circle class="hub" cx="${X(Xa)}" cy="${Y(yy)}" r="${(rr*s*.42).toFixed(1)}"/><circle class="ink" cx="${X(Xa)}" cy="${Y(yy)}" r="${(rr*s*.14).toFixed(1)}"/>`};
+  o+=`<line class="gnd" x1="${pad/2}" x2="${W-pad/2}" y1="${Y(0)}" y2="${Y(0)}"/>`;
+  const order=c.units.map((u,i)=>i).sort((a,b)=>({tractor:0,jeep:1,booster:2,trailer:3}[c.units[a].kind]-{tractor:0,jeep:1,booster:2,trailer:3}[c.units[b].kind]));
+  for(const i of order){const u=c.units[i],r=A.refs[i],sel=ui.sel?.t==='unit'&&ui.sel.i===i?' sel':'';let g='';
+    const fr=r+(u.front??0),re=r+(u.rear??0);
+    if(u.kind==='tractor'){const dr=u.axles.filter(a=>a.x>0).map(a=>a.x),cb=Math.min(130,Math.max(110,(u.hitch||230)-110)),slp=(u.hitch||230)-60>cb+48;
+      g+=rect(fr+6,re,30,42,'metal');
+      g+=poly([[fr,14],[fr+8,14],[fr+8,30],[fr,30]],'metal');
+      g+=poly([[fr+4,30],[fr+4,58],[fr+22,65],[58,72],[58,30]],'paint');
+      g+=poly([[58,30],[58,100],[68,114],[cb,114],[cb,30]],'paint')+poly([[64,80],[70,106],[cb-30,106],[cb-30,80]],'glass');
+      if(slp)g+=poly([[cb,30],[cb,120],[cb+46,120],[cb+46,30]],'paint');
+      const st=(slp?cb+46:cb)+3;g+=rect(st,st+6,58,152,'metal')+rect(62,104,14,34,'metal');
+      if(dr.length)g+=poly([[Math.min(...dr)-26,42],[Math.min(...dr)-26,48],[Math.max(...dr)+26,48],[Math.max(...dr)+26,42]],'ink');
+      if(c.units[i+1])g+=rect(u.hitch-18,u.hitch+18,44,50,'ink');}
+    else if(u.kind==='jeep'){g+=rect(fr,re,50,60,'metal');if(c.units[i+1])g+=rect(r+u.hitch-16,r+u.hitch+16,60,64,'ink')}
+    else if(u.kind==='booster'){g+=poly([[r-6,36],[r+24,48],[re,48],[re,38],[r+30,38],[r-6,28]],'metal')+`<circle class="ink" cx="${X(r)}" cy="${Y(32)}" r="${(4*s+1).toFixed(1)}"/>`}
+    else{const pf=profile(u,cplTopOf(c,i)),cls={deck:'metal',beam:'beam',dk:'dk',tele:'tele',rail:'rail'};
+      pf.legs.forEach(L=>{g+=rect(r+L.x-2,r+L.x+2,6,L.top,'beam')+rect(r+L.x-7,r+L.x+7,3,7,'dk')});
+      pf.parts.forEach(p=>{g+=poly([...p.b.map(q=>[q[0]+r,q[1]]),...p.b.slice().reverse().map(q=>[q[0]+r,q[2]])],cls[p.col])});
+      pf.lines.forEach(L=>{g+=`<line class="jl" x1="${X(r+L.x)}" x2="${X(r+L.x)}" y1="${Y(L.z0)}" y2="${Y(L.z1)}"/>`});
+      g+=rect(r-6,r+6,cplTopOf(c,i)-4,cplTopOf(c,i),'dk');}
+    u.axles.forEach(a=>g+=wheel(r+a.x,a.lift,(a.td||40)/2));
+    o+=`<g class="ut${sel}" data-unit="${i}">${g}</g>`}
+  // loads
+  c.loads.forEach(l=>{if(!c.units[l.ui])return;const b=baseOf(c,l),x=A.refs[l.ui]+l.x,cls=`ld${l.kind==='acc'?' acc':''}${ui.sel?.t==='load'&&ui.sel.id===l.id?' sel':''}`;
+    o+=l.shape==='cyl'?`<ellipse class="${cls}" data-load="${esc(l.id)}" cx="${X(x+l.len/2)}" cy="${Y(b+l.ht/2)}" rx="${(l.len*s/2).toFixed(1)}" ry="${(l.ht*s/2).toFixed(1)}"/>`:`<rect class="${cls}" data-load="${esc(l.id)}" x="${X(x)}" y="${Y(b+l.ht)}" width="${(l.len*s).toFixed(1)}" height="${(l.ht*s).toFixed(1)}"/>`;
+    if(l.len*s>26)o+=`<text class="tx" text-anchor="middle" x="${X(x+l.len/2)}" y="${(+Y(b+l.ht/2)+4).toFixed(1)}" pointer-events="none">${esc(l.name)}</text>`});
+  // coupling handles
+  if(!opt.print)c.units.forEach((u,i)=>{if(i&&c.units[i-1]){const hx=A.refs[i];const hy=c.units[i-1].kind==='tractor'?50:c.units[i-1].kind==='jeep'?64:30;o+=`<path class="hdl" data-hitch="${i-1}" d="M${X(hx)},${(+Y(hy)+2).toFixed(1)} l7,11 h-14z"><title>Drag to slide the ${c.units[i-1].kind==='trailer'?'booster hinge':'fifth wheel'}</title></path>`}});
+  // groups + spacing row
+  const yb=+Y(0)+14;A.groups.forEach(g=>{const a=g.ax[0].X-R,b=g.ax[g.ax.length-1].X+R,mx=(g.ax[0].X+g.ax[g.ax.length-1].X)/2;
+    o+=`<path class="dim" d="M${X(a)},${yb} v6 H${X(b)} v-6"/><text class="txs" text-anchor="middle" x="${X(mx)}" y="${yb+20}">${g.ax.map(q=>q.n).join(',')}</text><text class="${g.st==='ov'?'txov':g.st==='pm'?'txpm':'txb'}" text-anchor="middle" x="${X(mx)}" y="${yb+36}">${fN(g.tot)}</text>`});
+  if(opt.dims){const ys=yb+62;o+=`<text class="txs" x="${pad}" y="${ys-12}">Inter-axle spacing (total ${fL(A.axles[A.axles.length-1].X-A.axles[0].X)})</text><line class="dim" x1="${X(A.axles[0].X)}" x2="${X(A.axles[A.axles.length-1].X)}" y1="${ys}" y2="${ys}"/>`;
+    A.axles.forEach((q,k)=>{o+=`<line class="dim" x1="${X(q.X)}" x2="${X(q.X)}" y1="${ys-4}" y2="${ys+4}"/>`;if(k){const p=A.axles[k-1],m=(p.X+q.X)/2,sp=q.X-p.X;if(sp*s>22||k%2)o+=`<text class="txs" text-anchor="middle" x="${X(m)}" y="${ys+16}">${fL(sp,1)}</text>`}});
+    const yt=16;o+=`<path class="dim" d="M${X(A.front)},${yt+6} v-8 M${X(A.front)},${yt+2} H${X(A.rear)} M${X(A.rear)},${yt+6} v-8"/><text class="tx" text-anchor="middle" x="${X((A.front+A.rear)/2)}" y="${yt-3}">${fL(A.len)} overall</text>`;
+    const sl=ui.sel?.t==='load'&&c.loads.find(l=>l.id===ui.sel.id);if(sl&&c.units[sl.ui]){const r=A.refs[sl.ui],yy=yt+26;o+=`<path class="dim" d="M${X(r)},${yy-5} v10 M${X(r)},${yy} H${X(r+sl.x)} M${X(r+sl.x)},${yy-5} v10"/><text class="txs" text-anchor="middle" x="${X(r+sl.x/2)}" y="${yy-5}">${fL(sl.x)} from ${sl.ui?'kingpin':'steer'}</text>`}}
+  return{svg:o,H,W,s,x0,pad};
+}
+function drawTop(c,A,W){
+  const pad=18,x0=Math.min(A.front,0)-24,x1=A.rear+24,s=Math.min((W-2*pad)/(x1-x0),2.2),wd=Math.max(A.wid,120)+20,cy=24+wd*s/2,H=cy*2+40;
+  const X=x=>((x-x0)*s+pad).toFixed(1),Y=y=>(cy-y*s).toFixed(1);const rc=(a,b,w,cls,ex='')=>`<rect class="${cls}" ${ex} x="${X(a)}" y="${Y(w/2)}" width="${((b-a)*s).toFixed(1)}" height="${(w*s).toFixed(1)}"/>`;let o='';
+  c.units.forEach((u,i)=>{const r=A.refs[i],fr=r+(u.front??0),re=r+(u.rear??0),w=u.width||(u.kind==='tractor'?96:102),sel=ui.sel?.t==='unit'&&ui.sel.i===i?' sel':'';let g='';
+    if(u.kind==='tractor'){g+=rc(fr,re,40,'metal')+rc(fr,(u.hitch||230)-70,96,'paint');if(c.units[i+1])g+=`<circle class="ink" cx="${X(u.hitch)}" cy="${Y(0)}" r="${(16*s).toFixed(1)}"/>`}
+    else g+=rc(fr,re,u.kind==='trailer'?w:60,'metal');
+    u.axles.forEach(a=>{const x=r+a.x,half=(u.kind==='tractor'&&a.x===0?92:w)/2,two=(a.tires||4)>=4;[1,-1].forEach(sg=>{const t=two?22:11;g+=`<rect class="${a.lift?'lifted':'ink'}" x="${X(x-20)}" y="${Y(sg>0?half:-half+t)}" width="${(40*s).toFixed(1)}" height="${(t*s).toFixed(1)}"/>`})});
+    o+=`<g class="ut${sel}" data-unit="${i}">${g}</g>`});
+  c.loads.forEach(l=>{if(!c.units[l.ui])return;const x=A.refs[l.ui]+l.x;o+=rc(x,x+l.len,l.wid,`ld${l.kind==='acc'?' acc':''}${ui.sel?.t==='load'&&ui.sel.id===l.id?' sel':''}`,`data-load="${esc(l.id)}"`);if(l.len*s>26)o+=`<text class="tx" text-anchor="middle" x="${X(x+l.len/2)}" y="${(+Y(0)+4).toFixed(1)}" pointer-events="none">${esc(l.name)}</text>`});
+  o+=`<text class="txs" x="${pad}" y="${H-10}">Overall width ${fL(A.wid)}${A.wid>102?' · over 8′ 6″':''}</text>`;
+  return{svg:o,H,W,s,x0,pad};
+}
+
+/* ---------- 3D view: a small orthographic renderer, painter's algorithm, no library ---------- */
+const V3={yaw:-1.0,pitch:0.42,zoom:1,pan:[0,0],show:{env:true,pct:true,lbl:true,ghost:true}};
+try{Object.assign(V3.show,JSON.parse(localStorage.getItem('hhc-3d')||'{}'))}catch(e){}
+const isDark=()=>{const t=D.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+function PAL(dark){return dark?{bg:'#151a1f',grid:'rgba(255,255,255,.06)',ghost:'#b4bcc2',ghostA:.16,ghostE:'rgba(220,228,234,.42)',deck:'#6d7a83',beam:'#56626a',tele:'#8a97a0',rail:'#606d76',frame:'#3b4349',tire:'#0b0d0f',hub:'#8c959c',load:'#c79e80',acc:'#9aa3aa',loadE:'rgba(240,205,175,.9)',sel:'#6fb4ff',env:'rgba(140,200,200,.32)',txt:'#eef1f4',tag:'rgba(21,26,31,.88)',shadow:'rgba(0,0,0,.35)',track:'rgba(255,255,255,.12)',warn:'#ff8a4c',paint:'#ffd84a'}
+  :{bg:'#f4f0e8',grid:'rgba(80,90,80,.09)',ghost:'#8f989d',ghostA:.22,ghostE:'rgba(70,80,85,.5)',deck:'#4f5c64',beam:'#3c474e',tele:'#6f7d86',rail:'#44515a',frame:'#2f3539',tire:'#17191b',hub:'#a7afb5',load:'#c49a7c',acc:'#aab1b6',loadE:'rgba(120,80,55,.85)',sel:'#0b4f8a',env:'rgba(70,130,130,.38)',txt:'#3d4a52',tag:'rgba(255,255,255,.9)',shadow:'rgba(40,40,30,.08)',track:'rgba(60,70,60,.13)',warn:'#b4612a',paint:'#ffd84a'}}
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const LGT=(()=>{const v=[-0.35,0.5,0.8],m=Math.hypot(...v);return v.map(x=>x/m)})();
+const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+function scene3(c,A,P){
+  const F=[],Ln=[],G=[],T=[];let BIAS=0;const face=(pts,n,col,al,tag,edge,ew)=>F.push({pts,n,col,al:al??1,tag,edge,ew,bias:BIAS});
+  const line=(a,b,col,w=1)=>{const n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])/60));for(let k=0;k<n;k++)Ln.push({a:a.map((v,i)=>v+(b[i]-v)*k/n),b:a.map((v,i)=>v+(b[i]-v)*(k+1)/n),col,w})};
+  function box(x0,x1,y0,y1,z0,z1,col,al=1,tag=null,edge=null,ew=1){const seg=al<1?1:Math.max(1,Math.ceil((x1-x0)/40));
+    for(let k=0;k<seg;k++){const a=x0+(x1-x0)*k/seg,b=x0+(x1-x0)*(k+1)/seg;
+      face([[a,y0,z1],[b,y0,z1],[b,y1,z1],[a,y1,z1]],[0,0,1],col,al,tag,edge,ew);
+      face([[a,y0,z0],[a,y1,z0],[b,y1,z0],[b,y0,z0]],[0,0,-1],col,al,tag,edge,ew);
+      face([[a,y0,z0],[b,y0,z0],[b,y0,z1],[a,y0,z1]],[0,-1,0],col,al,tag,edge,ew);
+      face([[a,y1,z0],[a,y1,z1],[b,y1,z1],[b,y1,z0]],[0,1,0],col,al,tag,edge,ew)}
+    face([[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]],[-1,0,0],col,al,tag,edge,ew);
+    face([[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1]],[1,0,0],col,al,tag,edge,ew)}
+  function cyl(c0,ax,r,len,col,al=1,tag=null,edge=null,n=14,rv=r,ew=1){const u=ax===0?1:0,v=ax===2?1:2;
+    const ring=s=>Array.from({length:n},(_,i)=>{const t=i/n*2*Math.PI,p=[...c0];p[ax]+=s*len/2;p[u]+=r*Math.cos(t);p[v]+=rv*Math.sin(t);return p});
+    const a=ring(-1),b=ring(1);
+    for(let i=0;i<n;i++){const j=(i+1)%n,t=(i+.5)/n*2*Math.PI,nn=[0,0,0];nn[u]=Math.cos(t)*rv;nn[v]=Math.sin(t)*r;const m=Math.hypot(...nn);face([a[i],a[j],b[j],b[i]],nn.map(x=>x/m),col,al,tag,null)}
+    const na=[0,0,0],nb=[0,0,0];na[ax]=-1;nb[ax]=1;face(a,na,col,al,tag,edge,ew);face(b,nb,col,al,tag,edge,ew)}
+  function wheel(X,y,z,hub,rr=20){cyl([X,y,z],1,rr,10,P.tire,1,null,null,14);if(hub){const s=Math.sign(y)||1,h=rr*0.43;face(Array.from({length:12},(_,i)=>{const t=i/12*2*Math.PI;return[X+h*Math.cos(t),y+s*5.4,z+h*Math.sin(t)]}),[0,s,0],P.hub,1,null)}}
+  const lin=(p,x,j)=>{if(x<=p[0][0])return p[0][j];for(let i=1;i<p.length;i++)if(x<=p[i][0]){const a=p[i-1],b=p[i];return b[0]===a[0]?b[j]:a[j]+(b[j]-a[j])*(x-a[0])/(b[0]-a[0])}return p[p.length-1][j]};
+  function bandG(p,y0,y1,col,tag){const xs=[];for(let i=0;i<p.length-1;i++){const a=p[i][0],b=p[i+1][0],n=Math.max(1,Math.ceil((b-a)/40));for(let k=0;k<n;k++)xs.push(a+(b-a)*k/n)}xs.push(p[p.length-1][0]);
+    const T=xs.map(x=>lin(p,x,1)),Bt=xs.map(x=>lin(p,x,2));
+    for(let i=0;i<xs.length-1;i++){const a=xs[i],b=xs[i+1];if(b-a<0.01)continue;const ta=T[i],tb=T[i+1],ba=Bt[i],bb=Bt[i+1];
+      let m=Math.hypot(b-a,tb-ta);face([[a,y0,ta],[b,y0,tb],[b,y1,tb],[a,y1,ta]],[-(tb-ta)/m,0,(b-a)/m],col,1,tag);
+      m=Math.hypot(b-a,bb-ba);face([[a,y0,ba],[a,y1,ba],[b,y1,bb],[b,y0,bb]],[(bb-ba)/m,0,-(b-a)/m],col,1,tag);
+      face([[a,y0,ba],[b,y0,bb],[b,y0,tb],[a,y0,ta]],[0,-1,0],col,1,tag);face([[a,y1,ba],[a,y1,ta],[b,y1,tb],[b,y1,bb]],[0,1,0],col,1,tag)}
+    const f=xs[0],l=xs[xs.length-1],n=xs.length-1;face([[f,y0,Bt[0]],[f,y0,T[0]],[f,y1,T[0]],[f,y1,Bt[0]]],[-1,0,0],col,1,tag);face([[l,y0,Bt[n]],[l,y1,Bt[n]],[l,y1,T[n]],[l,y0,T[n]]],[1,0,0],col,1,tag)}
+  const gh=V3.show.ghost,gc=gh?P.ghost:P.paint,ga=gh?P.ghostA:1,ge=gh?P.ghostE:null;
+  c.units.forEach((u,i)=>{const r=A.refs[i],fr=r+(u.front??0),re=r+(u.rear??0),tag={t:'unit',i},hw=(u.width||102)/2,tr=hw-3;
+    G.push([[fr,-hw],[re,-hw],[re,hw],[fr,hw]]);
+    if(u.kind==='tractor'){const cb=Math.min(130,Math.max(110,(u.hitch||230)-110)),slp=(u.hitch||230)-60>cb+48,st=(slp?cb+46:cb)+4;
+      box(fr+6,re,-21,-14,30,42,P.frame,1,tag);box(fr+6,re,14,21,30,42,P.frame,1,tag);
+      if(c.units[i+1])cyl([u.hitch,0,47],2,18,5,P.frame,1,tag,null,16);
+      cyl([88,-37,25],0,11,44,P.frame,gh?.55:1,tag,null,12);cyl([88,37,25],0,11,44,P.frame,gh?.55:1,tag,null,12);
+      box(fr,fr+6,-46,46,14,30,gc,ga,tag,ge);box(fr+6,58,-40,40,30,64,gc,ga,tag,ge);box(58,cb,-48,48,30,114,gc,ga,tag,ge);if(slp)box(cb,cb+46,-48,48,30,120,gc,ga,tag,ge);
+      [-44,44].forEach(y=>cyl([st,y,98],2,3.5,108,gc,gh?.5:1,tag,ge,8));}
+    else if(u.kind==='jeep'){box(fr,re,-34,34,50,60,P.deck,1,tag);if(c.units[i+1])cyl([r+u.hitch,0,62],2,17,4,P.frame,1,tag,null,16)}
+    else if(u.kind==='booster'){box(r-6,re,-34,34,38,48,P.deck,1,tag)}
+    else{const pf=profile(u,cplTopOf(c,i)),YS={w:[[-hw,hw]],n:[[-hw+6,hw-6]],c:[[-22,-14],[14,22]],r:[[-hw-1,-hw+7],[hw-7,hw+1]],cyl:[[-hw+12,-hw+18],[hw-18,hw-12]]},CO={deck:P.deck,beam:P.beam,dk:P.frame,tele:P.tele,rail:P.rail};
+      BIAS=-300;pf.legs.forEach(L=>[-1,1].forEach(s=>box(r+L.x-2.5,r+L.x+2.5,s*(hw-18)-2.5,s*(hw-18)+2.5,6,L.top,P.beam,1,tag)));
+      pf.parts.forEach(p=>{BIAS=p.col==='beam'||(p.col==='dk'&&p.y==='n')?-300:0;YS[p.y].forEach(([y0,y1])=>bandG(p.b.map(q=>[q[0]+r,q[1],q[2]]),y0,y1,CO[p.col],tag))});BIAS=0;
+      pf.lines.forEach(L=>(L.y==='r'?[[-hw-1.8,-hw-0.8],[hw+0.8,hw+1.8]]:[[-hw-0.6,hw+0.6]]).forEach(([y0,y1])=>box(r+L.x-1.2,r+L.x+1.2,y0,y1,L.z0,L.z1,P.frame,1,tag)))}
+    const sx=u.kind==='tractor'?Math.min(...u.axles.map(a=>a.x)):null;
+    u.axles.forEach(a=>{const X=r+a.x,rr=(a.td||40)/2,z=a.lift?rr+7:rr,steer=a.x===sx,dual=(a.tires||4)>=4&&!steer;box(X-2.5,X+2.5,-tr+12,tr-12,z-2.5,z+2.5,P.frame,1,tag);
+      [-1,1].forEach(s=>{if(dual){wheel(X,s*(tr-5),z,true,rr);wheel(X,s*(tr-17),z,false,rr)}else wheel(X,s*(steer?42:tr-5),z,true,rr)})})});
+  let widest=null,top=0;
+  c.loads.forEach(l=>{if(!c.units[l.ui])return;const b=baseOf(c,l),x=A.refs[l.ui]+l.x,sel=ui.sel?.t==='load'&&ui.sel.id===l.id,tag={t:'load',id:l.id},col=l.kind==='acc'?P.acc:P.load,e=sel?P.sel:P.loadE,ew=sel?2.4:1;
+    if(l.shape==='cyl')cyl([x+l.len/2,0,b+l.ht/2],1,l.len/2,l.wid,col,.55,tag,e,22,l.ht/2,ew);else box(x,x+l.len,-l.wid/2,l.wid/2,b,b+l.ht,col,.55,tag,e,ew);
+    top=Math.max(top,b+l.ht);if(!widest||l.wid>widest.wid)widest={...l,X:x,top:b+l.ht};
+    if(V3.show.lbl&&(l.kind==='payload'||sel))T.push({p:[x+l.len/2,0,b+l.ht+8],text:`${l.name} – ${fL(b+l.ht)} overall`,col:b+l.ht>162?P.warn:P.txt,sel})});
+  if(widest&&widest.wid>102){const x=widest.X+widest.len,z=widest.top,h=widest.wid/2;line([x,-h,z],[x,h,z],P.warn,1.4);line([x,-51,z],[x,-51,z-10],P.warn,1.2);line([x,51,z],[x,51,z-10],P.warn,1.2);
+    T.push({p:[x+40,h+24,z-20],text:`+${fL(widest.wid-102)} total width`,col:P.warn});T.push({p:[x+40,h+24,z-58],text:`${fL(102)} width limit`,col:P.txt})}
+  if(V3.show.env){const x0=A.front,x1=A.rear,y=51,Z=162,pts=[[x0,-y,0],[x1,-y,0],[x1,y,0],[x0,y,0],[x0,-y,Z],[x1,-y,Z],[x1,y,Z],[x0,y,Z]];[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]].forEach(([a,b])=>line(pts[a],pts[b],P.env,1))}
+  const bars=A.groups.map(g=>({a:g.ax[0].X-22,b:g.ax[g.ax.length-1].X+22,util:g.k?g.tot/g.permit:0,tot:g.tot,n:g.n}));
+  const H=Math.max(170,top+20);
+  return{F,Ln,G,T,bars,P,center:[(A.front+A.rear)/2,0,H*0.35],bbox:[[A.front-40,-110,0],[A.rear+40,-110,0],[A.front-40,110,0],[A.rear+40,110,0],[A.front-40,-110,H],[A.rear+40,-110,H],[A.front-40,110,H],[A.rear+40,110,H]],ext:[A.front,A.rear]}
+}
+function inPoly(x,y,q){let ins=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const a=q[i],b=q[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])ins=!ins}return ins}
+function draw3(cv,sc,W,H,dpr){
+  dpr=dpr||window.devicePixelRatio||1;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);cv.style.height=H+'px';const g=cv.getContext('2d'),P=sc.P;g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle=P.bg;g.fillRect(0,0,W,H);
+  const cy=Math.cos(V3.yaw),sy=Math.sin(V3.yaw),cp=Math.cos(V3.pitch),sp=Math.sin(V3.pitch),d=[cp*cy,cp*sy,sp],r=[-sy,cy,0],u=[-sp*cy,-sp*sy,cp],t=sc.center;
+  let mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;sc.bbox.forEach(p=>{const q=[p[0]-t[0],p[1]-t[1],p[2]-t[2]],X=dot3(q,r),Y=dot3(q,u);mnx=Math.min(mnx,X);mxx=Math.max(mxx,X);mny=Math.min(mny,Y);mxy=Math.max(mxy,Y)});
+  const s=Math.min((W-30)/(mxx-mnx),(H-70)/(mxy-mny))*V3.zoom,ox=W/2-s*(mnx+mxx)/2+V3.pan[0],oy=H/2+12+s*(mny+mxy)/2+V3.pan[1];
+  const pr=p=>{const q=[p[0]-t[0],p[1]-t[1],p[2]-t[2]];return[ox+s*dot3(q,r),oy-s*dot3(q,u),dot3(q,d)]};
+  const path=q=>{g.beginPath();q.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath()};
+  // ground grid
+  g.strokeStyle=P.grid;g.lineWidth=1;const gx0=Math.floor((sc.ext[0]-480)/48)*48,gx1=sc.ext[1]+480,gy=480;
+  for(let x=gx0;x<=gx1;x+=48){const a=pr([x,-gy,0]),b=pr([x,gy,0]);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}
+  for(let y=-gy;y<=gy;y+=48){const a=pr([gx0,y,0]),b=pr([gx1,y,0]);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}
+  g.fillStyle=P.shadow;sc.G.forEach(p=>{path(p.map(q=>pr([q[0],q[1],0])));g.fill()});
+  // axle-group bars on the ground, on the side facing the camera
+  const side=Math.sign(d[1])||-1,ex=[s*r[0],-s*u[0]],ey=[s*r[1],-s*u[1]];
+  if(V3.show.pct)sc.bars.forEach(b=>{const y0=side*60,y1=side*76,pc=Math.max(0,b.util);
+    path([[b.a,y0],[b.b,y0],[b.b,y1],[b.a,y1]].map(q=>pr([q[0],q[1],0])));g.fillStyle=P.track;g.fill();
+    const col=pc>1.0005?'#c1121f':pc>0.9?'#e8b64a':'#4f9a5f',xe=b.a+(b.b-b.a)*Math.min(pc,1);path([[b.a,y0],[xe,y0],[xe,y1],[b.a,y1]].map(q=>pr([q[0],q[1],0])));g.fillStyle=col;g.fill();
+    let ang=Math.atan2(ex[1],ex[0]),O=pr([b.a,side*84,0]);if(Math.abs(ang)>Math.PI/2){ang+=Math.PI;O=pr([b.b,side*84,0])}
+    g.save();g.translate(O[0],O[1]);g.rotate(ang);g.transform(1,0,-0.35,1,0,0);g.textBaseline='top';g.fillStyle=pc>1.0005?'#c1121f':P.txt;g.globalAlpha=.8;
+    g.font='italic 800 19px Manrope,sans-serif';g.fillText(Math.round(pc*100)+'%',0,0);g.font='700 11px Manrope,sans-serif';g.fillText('#'+b.n+' · '+fW(b.tot),0,21);g.restore()});
+  // sorted faces and lines
+  const items=[];
+  for(const f of sc.F){const nd=dot3(f.n,d);if(f.al>=1&&nd<=1e-6)continue;const q=f.pts.map(pr);let z=0;q.forEach(v=>z+=v[2]);items.push({f,q,z:z/q.length+(f.bias||0),nd})}
+  for(const l of sc.Ln){const a=pr(l.a),b=pr(l.b);items.push({l,a,b,z:(a[2]+b[2])/2+0.5})}
+  items.sort((p,q)=>p.z-q.z);const hits=[];
+  for(const it of items){if(it.l){g.strokeStyle=it.l.col;g.lineWidth=it.l.w;g.beginPath();g.moveTo(it.a[0],it.a[1]);g.lineTo(it.b[0],it.b[1]);g.stroke();continue}
+    const f=it.f,n=it.nd<0?f.n.map(x=>-x):f.n,sh=0.56+0.44*Math.max(0,dot3(n,LGT)),[R,Gc,B]=rgb(f.col).map(v=>Math.round(v*sh));path(it.q);
+    g.fillStyle=`rgba(${R},${Gc},${B},${f.al})`;g.fill();if(f.al>=1){g.strokeStyle=g.fillStyle;g.lineWidth=.8;g.stroke()}
+    if(f.edge){g.strokeStyle=f.edge;g.lineWidth=f.ew||1;g.stroke()}if(f.tag)hits.push({q:it.q,tag:f.tag})}
+  // labels
+  g.textBaseline='middle';sc.T.forEach(L=>{const p=pr(L.p);g.font=`${L.sel?800:700} 14px Manrope,sans-serif`;const w=g.measureText(L.text).width+16,x=Math.min(W-w-6,Math.max(6,p[0]-w/2)),y=p[1]-15;
+    g.fillStyle=P.tag;g.beginPath();g.roundRect?g.roundRect(x,y,w,26,5):g.rect(x,y,w,26);g.fill();g.fillStyle=L.col;g.fillText(L.text,x+8,y+13.5)});
+  return{s,ex,hits};
+}
+let SC=null,D3=null,o3=null,r3=0,r3full=false;
+function fig3H(W){return W<600?320:Math.round(Math.min(540,Math.max(380,W*0.44)))}
+function paint3(){const cv=$('#fig3');if(!SC||cv.hidden)return;const W=cv.parentElement.clientWidth||900;D3=draw3(cv,SC,W,fig3H(W))}
+function sched3(full){r3full=r3full||full;if(r3)return;r3=requestAnimationFrame(()=>{r3=0;if(r3full){r3full=false;renderLive();const fx=$('#lfx');if(fx&&o3?.l)fx.value=lv(o3.l.x)}else paint3()})}
+function pick3(x,y){if(!D3)return null;for(let i=D3.hits.length-1;i>=0;i--)if(inPoly(x,y,D3.hits[i].q))return D3.hits[i].tag;return null}
+{const cv=$('#fig3');
+  cv.addEventListener('pointerdown',e=>{const c=cur();if(!c||!D3)return;const rc=cv.getBoundingClientRect(),h=pick3(e.clientX-rc.left,e.clientY-rc.top);
+    if(h&&h.t==='load'&&e.button===0&&!e.shiftKey){const l=c.loads.find(q=>q.id===h.id);if(!l)return;push();o3={t:'load',l,sx:e.clientX,sy:e.clientY,x0:l.x,moved:false};if(!(ui.sel?.t==='load'&&ui.sel.id===l.id)){ui.sel={t:'load',id:l.id};renderRail();renderProps();sched3(true)}}
+    else o3={t:e.shiftKey||e.button===2?'pan':'orbit',sx:e.clientX,sy:e.clientY,yaw:V3.yaw,pitch:V3.pitch,pan:[...V3.pan],hit:h,moved:false};
+    cv.setPointerCapture(e.pointerId);e.preventDefault()});
+  cv.addEventListener('pointermove',e=>{if(!o3)return;const dx=e.clientX-o3.sx,dy=e.clientY-o3.sy;if(Math.abs(dx)+Math.abs(dy)>3)o3.moved=true;if(!o3.moved)return;
+    if(o3.t==='load'){const ex=D3.ex,m=ex[0]*ex[0]+ex[1]*ex[1],u=cur().units[o3.l.ui];o3.l.x=Math.round(Math.max((u.front??0)-o3.l.len+12,Math.min((u.rear??0)-12,o3.x0+(dx*ex[0]+dy*ex[1])/m)));sched3(true)}
+    else if(o3.t==='orbit'){V3.yaw=o3.yaw-dx*0.008;V3.pitch=Math.max(0.12,Math.min(1.45,o3.pitch+dy*0.006));sched3(false)}
+    else{V3.pan=[o3.pan[0]+dx,o3.pan[1]+dy];sched3(false)}});
+  const up=()=>{if(!o3)return;const k=o3;o3=null;if(k.t==='load'){if(k.moved){touch();render()}else undo.pop();return}
+    if(!k.moved){if(k.hit?.t==='unit'){ui.sel={t:'unit',i:k.hit.i};render()}else if(!k.hit&&ui.sel){ui.sel=null;render()}}};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('contextmenu',e=>e.preventDefault());
+  cv.addEventListener('wheel',e=>{e.preventDefault();V3.zoom=Math.max(0.5,Math.min(6,V3.zoom*Math.exp(-e.deltaY*0.0012)));sched3(false)},{passive:false});
+  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',()=>{if(ui.vw==='3d')renderLive()});
+}
+function keep3(){try{localStorage.setItem('hhc-3d',JSON.stringify(V3.show))}catch(e){}}
+
+/* ---------- render ---------- */
+let A=null,drawn=null;
+function render(){
+  D.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===ui.view));
+  D.querySelectorAll('[data-u]').forEach(b=>b.classList.toggle('on',(b.dataset.u==='US')===US()));
+  $('#vConfig').hidden=ui.view!=='config';$('#vInv').hidden=ui.view!=='inv';paintSave();keepUI();
+  if(ui.view==='inv')return renderInv();
+  renderRail();const c=cur();
+  if(!c){$('.work').querySelectorAll('.card,.keys,.figwrap,.namerow').forEach(e=>e.style.display='none');$('#warns').innerHTML='<div class="empty">No configuration open. Pick a tractor and trailer on the left and build one.</div>';$('#props').innerHTML='';return}
+  $('.work').querySelectorAll('.card,.keys,.figwrap,.namerow').forEach(e=>e.style.display='');
+  D.querySelectorAll('[data-vw]').forEach(b=>b.classList.toggle('on',b.dataset.vw===ui.vw));$('#dimBtn').classList.toggle('on',ui.dims);$('#undoBtn').disabled=!undo.length;
+  const ni=$('#cfgName');if(D.activeElement!==ni)ni.value=c.name;
+  const trI=S.tractors.find(t=>t.id===c.tractor),tlI=S.trailers.find(t=>t.id===c.trailer);
+  $('#cfgSub').textContent=`${c.units.map(u=>KINDN[u.kind]+(u.kind==='tractor'||u.kind==='trailer'?' '+u.label:'')).join(' → ')} · ${c.units.reduce((t,u)=>t+u.axles.length,0)} axles${trI?.make?' · '+[trI.year,trI.make,trI.model].join(' '):''}${tlI?.desc?' · '+[tlI.year,tlI.make,tlI.model].filter(Boolean).join(' ')+' '+tlI.desc:''}`;
+  renderLive();renderProps();
+}
+function renderLive(){
+  const c=cur();if(!c)return;A=calc(c);
+  let w='';if(c.assumed?.length)w+=`<div class="warn"><span><b>Check these values:</b> ${esc(c.assumed.join(', '))} ${c.assumed.length>1?'were':'was'} not in the spreadsheet, so defaults were used.</span><button id="clrAs">Mark verified</button></div>`;
+  if(!A.err)c.units.forEach((u,i)=>{const pay=c.loads.filter(l=>l.ui===i).reduce((t,l)=>t+l.w,0);if(u.cap&&pay>u.cap)w+=`<div class="warn err"><span><b>${esc(u.label)} is rated ${u.cap/2000} ton (${fW(u.cap)})</b> and is carrying ${fW(pay)}. Check the manufacturer’s concentrated-load rating for this load length.</span></div>`});
+  if(A.err)w+=`<div class="warn err">${esc(A.err)}</div>`;$('#warns').innerHTML=w;
+  if(A.err)return;
+  const fig=$('#fig'),cv3=$('#fig3'),is3=ui.vw==='3d';fig.style.display=is3?'none':'';cv3.hidden=!is3;$('#ov3').hidden=!is3;
+  if(is3){SC=scene3(c,A,PAL(isDark()));paint3();D.querySelectorAll('[data-d3]').forEach(x=>x.checked=!!V3.show[x.dataset.d3])}
+  else{const W=fig.clientWidth||$('.figwrap').clientWidth||900;drawn=ui.vw==='top'?drawTop(c,A,W):drawSide(c,A,W,{dims:ui.dims});
+  fig.setAttribute('viewBox',`0 0 ${W} ${drawn.H}`);fig.style.height=drawn.H+'px';fig.innerHTML=drawn.svg}
+  $('#fighint').textContent=!c.loads.length?'Add a load to start':is3?'Drag to turn · Shift-drag to pan · scroll to zoom · drag a load to slide it':'Drag loads or the blue fifth-wheel marker';
+  const st={ok:['ok','Legal'],pm:['pm','Permit needed'],ov:['ov','Over permit limits']}[A.status];
+  const kp=A.cpl.map((v,i)=>v==null?null:c.units[i].kind==='booster'?`Onto booster ${fW(-v)}`:`${c.units[i].kind==='jeep'?'Jeep kingpin':'Kingpin'} ${fW(v)}`).filter(Boolean);
+  $('#keys').innerHTML=`<div class="key slab"><small>Gross weight</small><b>${fW(A.gross)}</b><em>${A.gross>S.settings.legal.gross?'over 80,000 lb legal':'within 80,000 lb'}</em></div>
+  <div class="key"><small>Status</small><b class="wrap ${st[0]}">${st[1]}</b><em class="muted">${A.brBad.length?A.brBad.length+' bridge formula hits':'bridge formula OK'}</em></div>
+  <div class="key"><small>Overall length</small><b>${fL(A.len)}</b></div>
+  <div class="key"><small>Overall width</small><b class="${A.wid>102?'pm':''}">${fL(A.wid)}</b></div>
+  <div class="key"><small>Highest point of load</small><b class="${A.ht>162?'pm':''}">${c.loads.length?fL(A.ht):'–'}</b><em class="muted">${A.ht>162?'over 13′ 6″':''}</em></div>
+  <div class="key"><small>C.G. from steer axle</small><b>${fL(A.cgX)}</b><em class="muted">${fL(A.cgZ)} high (estimated)</em></div>
+  <div class="key"><small>Coupling loads</small><em style="font-size:13px;font-weight:700">${kp.map(esc).join('<br>')||'–'}</em></div>`;
+  // axle table
+  const G=A.groups,cell=(v,cls='')=>`<td class="${cls}">${fN(v)}</td>`,tot=k=>G.reduce((t,g)=>t+g[k],0);
+  $('#axNote').textContent=US()?'lb':'kg';
+  $('#axTable').innerHTML=`<table><thead><tr><th>Group</th>${G.map(g=>`<th>#${g.n}<br><span class="muted">axle ${g.ax.map(o=>o.n).join(',')}</span></th>`).join('')}<th>Total</th></tr></thead><tbody>
+  <tr><td>Tare</td>${G.map(g=>cell(g.tare)).join('')}${cell(tot('tare'))}</tr>
+  <tr><td>Accessories</td>${G.map(g=>cell(g.acc)).join('')}${cell(tot('acc'))}</tr>
+  <tr><td>Payload</td>${G.map(g=>cell(g.pay)).join('')}${cell(tot('pay'))}</tr>
+  <tr class="tot"><td>Total</td>${G.map(g=>cell(g.tot,g.st==='ok'?'':g.st)).join('')}${cell(A.gross,A.status==='ov'&&S.settings.permit.gross>0&&A.gross>S.settings.permit.gross?'ov':A.gross>S.settings.legal.gross?'pm':'')}</tr>
+  <tr><td>Per axle</td>${G.map(g=>`<td>${g.k?fN(g.tot/g.k):'lifted'}</td>`).join('')}<td></td></tr>
+  <tr><td>Legal limit</td>${G.map(g=>cell(g.legal)).join('')}${cell(S.settings.legal.gross)}</tr>
+  <tr><td>Axle rating</td>${G.map(g=>cell(g.rating)).join('')}<td></td></tr>
+  <tr><td>Tire limit</td>${G.map(g=>cell(g.tire)).join('')}<td></td></tr>
+  <tr><td>Permit limit</td>${G.map(g=>cell(g.permit)).join('')}<td>${S.settings.permit.gross>0?fN(S.settings.permit.gross):'–'}</td></tr>
+  <tr><td>Status</td>${G.map(g=>`<td class="${g.st}">${g.st==='ok'?'OK':g.st==='pm'?'Permit':'Over by '+fN(g.tot-g.permit)}</td>`).join('')}<td class="${A.status}">${A.status==='ok'?'OK':A.status==='pm'?'Permit':'Over'}</td></tr>
+  </tbody></table><p class="small muted" style="margin:6px 0 0">Permit limit is the lowest of the axle rating, the tire limit (${S.settings.tireLbPerIn} lb per inch of tire width × tires) and the permit profile below. Axles closer than 9 ft on one unit are treated as one equalized group.</p>`;
+  // units table
+  $('#unitTable').innerHTML=`<table><thead><tr><th>Unit</th><th>Tare</th><th>Accessories</th><th>Payload</th><th>Total</th><th>Coupling load</th></tr></thead><tbody>${c.units.map((u,i)=>{const w=A.unitW[i];return`<tr><td><button class="ghost" data-selunit="${i}" style="padding:2px 4px;min-height:0">${esc(KINDN[u.kind])} ${esc(u.kind==='tractor'||u.kind==='trailer'?u.label:'')}</button></td>${cell(w.tare)}${cell(w.acc)}${cell(w.pay)}${cell(w.tare+w.acc+w.pay)}<td>${A.cpl[i]==null?'–':u.kind==='booster'?fN(-A.cpl[i])+' <span class="muted small">from trailer</span>':fN(A.cpl[i])+' <span class="muted small">on '+esc(KINDN[c.units[i-1].kind].toLowerCase())+'</span>'}</td></tr>`}).join('')}<tr class="tot"><td>Vehicle</td>${cell(A.unitW.reduce((t,w)=>t+w.tare,0))}${cell(A.unitW.reduce((t,w)=>t+w.acc,0))}${cell(A.unitW.reduce((t,w)=>t+w.pay,0))}${cell(A.gross)}<td></td></tr></tbody></table>`;
+  renderMP();renderBridge();renderLimits();
+}
+function renderMP(){
+  const c=cur(),pl=c.loads.filter(l=>l.kind==='payload'),l=(ui.sel?.t==='load'&&pl.find(q=>q.id===ui.sel.id))||pl[0];ui._mpId=l?.id;
+  const modeSel=`<div class="seg"><button data-mode="permit" class="${ui.mode==='permit'?'on':''}">Permit limits</button><button data-mode="legal" class="${ui.mode==='legal'?'on':''}">Legal + bridge formula</button></div>`;
+  if(!l){$('#mpCard').innerHTML=`<h2>Maximum payload ${modeSel}</h2><p class="muted" style="margin:0">Add a payload to find how heavy it can be and where it should sit.</p>`;return}
+  const here=maxPay(c,l,null,A);const u=c.units[l.ui];let best=null;
+  if(u){const lo=(u.front??0),hi=(u.rear??0)-l.len;for(let x=lo;x<=hi+0.1;x+=6){const r=maxPay(c,l,Math.round(x),A);if(r&&(!best||r.w>best.w+1))best={...r,x:Math.round(x)}}}
+  ui._best=best;ui._here=here;
+  $('#mpCard').innerHTML=`<h2>Maximum payload: ${esc(l.name)} ${modeSel}</h2><div class="mp">
+  <div><small class="muted">At its current position</small><div class="big">${here?fW(here.w):'–'}</div><div class="small muted">${here?'Limited by '+esc(here.why):''}</div><div class="btns"><button id="mpSet" ${here?'':'disabled'}>Set weight to this</button></div></div>
+  <div><small class="muted">Best position on the ${esc(KINDN[u?.kind]||'unit')}</small><div class="big">${best?fW(best.w):'–'}</div><div class="small muted">${best?`Front of load ${fL(best.x)} from ${l.ui?'kingpin':'steer'} · limited by ${esc(best.why)}`:''}</div><div class="btns"><button id="mpMove" ${best?'':'disabled'}>Move load there</button></div></div>
+  <div class="small muted">Scans the load along the deck in 6″ steps and finds the weight that just reaches the first limit, with all other loads held where they are. ${ui.mode==='legal'?'Uses federal legal limits: 20,000 single, 34,000 tandem, the bridge formula for every axle combination and 80,000 gross.':'Uses each group’s permit limit (rating, tires and permit profile).'}</div></div>`;
+}
+function renderBridge(){
+  const bad=A.brBad,rows=(ui.showAll?A.br:bad).slice().sort((a,b)=>b.over-a.over);
+  $('#brCard').innerHTML=`<h2>U.S. Federal Bridge Formula <span class="small ${bad.length?'pm':'muted'}">${bad.length?bad.length+' of '+A.br.length+' axle combinations over':'all '+A.br.length+' axle combinations pass'}</span></h2>
+  <p class="small muted" style="margin:0 0 8px">W = 500 (LN/(N−1) + 12N + 36), L in feet between the outer axles of each combination, N axles. Tandems 40–96″ apart take 34,000; axles under 40″ apart count as one. Lifted axles are left out. These are legal (non-permit) limits; a permitted overweight load is expected to exceed them.</p>
+  <div class="btns" style="margin:0 0 8px"><button id="brAll">${ui.showAll?'Show only combinations over':'Show every combination'}</button></div>
+  ${rows.length?`<div class="scroll"><table><thead><tr><th>Axles</th><th>N</th><th>L</th><th>Allowed</th><th>Actual</th><th>Over by</th></tr></thead><tbody>${rows.map(b=>`<tr><td>${b.a} – ${b.b}</td><td>${b.N}</td><td>${US()?b.L+' ft':(b.L*0.3048).toFixed(1)+' m'}</td><td>${fN(b.W)}</td><td>${fN(b.act)}</td><td class="${b.over>0.5?'pm':''}">${b.over>0.5?fN(b.over):'–'}</td></tr>`).join('')}</tbody></table></div>`:''}`;
+}
+function renderLimits(){
+  const s=S.settings,p=s.permit,k=US()?1:0.45359237/2.54,ku=US()?'lb/in':'kg/cm';
+  $('#limits').innerHTML=`<p class="small muted" style="margin:0 0 8px">Set these to the permit limits of the state you are routing through. Values below are a starting example, not any state’s rule.</p>
+  <div class="addrow" style="border-style:solid">
+  <label>Single axle (${wU()})<input data-set="permit.single" value="${wv(p.single)}" inputmode="numeric"></label>
+  <label>Tandem group (${wU()})<input data-set="permit.tandem" value="${wv(p.tandem)}" inputmode="numeric"></label>
+  <label>Tridem group (${wU()})<input data-set="permit.tridem" value="${wv(p.tridem)}" inputmode="numeric"></label>
+  <label>Each axle past 3 (${wU()})<input data-set="permit.perAxleOver3" value="${wv(p.perAxleOver3)}" inputmode="numeric"></label>
+  <label>Permit gross, 0 = none (${wU()})<input data-set="permit.gross" value="${wv(p.gross)}" inputmode="numeric"></label>
+  <label>Tire limit (${ku})<input data-set="tireLbPerIn" data-k="${k}" value="${Math.round(s.tireLbPerIn*k)}" inputmode="numeric"></label>
+  <label>Steer tire limit (${ku})<input data-set="steerLbPerIn" data-k="${k}" value="${Math.round(s.steerLbPerIn*k)}" inputmode="numeric"></label></div>`;
+}
+function renderRail(){
+  const c=cur(),q=(ui.cq||'').toLowerCase(),list=S.configs.filter(x=>!q||x.name.toLowerCase().includes(q));
+  $('#rail').innerHTML=`<div class="step"><h2><b class="n">STEP 1</b>Tractor</h2><select id="selTr" aria-label="Tractor"><option value="">Generic tractor</option>${S.tractors.map(t=>`<option value="${esc(t.id)}" ${t.id===ui.pickTr?'selected':''}>${esc(t.id)}${t.make?' · '+esc(t.make+' '+t.model):''}</option>`).join('')}</select></div>
+  <div class="step"><h2><b class="n">STEP 2</b>Trailer</h2><select id="selTl" aria-label="Trailer"><option value="">No trailer</option>${S.trailers.filter(t=>(t.cat||'trailer')==='trailer').map(t=>`<option value="${esc(t.id)}" ${t.id===ui.pickTl?'selected':''}>${esc(t.id)} · ${esc(t.desc||t.type)}</option>`).join('')}</select>
+  <div class="btns"><button class="primary" id="buildBtn">Build configuration</button></div></div>
+  <div class="step"><h2><b class="n">STEP 3</b>Loads</h2><div class="btns" style="margin-top:0"><button id="addPay" ${c?'':'disabled'}>+ Payload</button><button id="addAcc" ${c?'':'disabled'}>+ Accessory</button></div>
+  <div class="list">${c?c.loads.map(l=>`<button data-selload="${esc(l.id)}" class="${ui.sel?.t==='load'&&ui.sel.id===l.id?'sel':''}">${esc(l.name)}<span>${fW(l.w)}</span></button>`).join(''):''}</div>
+  ${c?`<h3>Units</h3><div class="list">${c.units.map((u,i)=>`<button data-selunit="${i}" class="${ui.sel?.t==='unit'&&ui.sel.i===i?'sel':''}">${esc(KINDN[u.kind])} ${esc(u.kind==='tractor'||u.kind==='trailer'?u.label:'')}<span>${u.axles.length} axle${u.axles.length>1?'s':''}</span></button>`).join('')}</div>`:''}</div>
+  <div class="step"><h2>Saved configurations <span class="muted small">${S.configs.length}</span></h2><input id="cq" placeholder="Search" value="${esc(ui.cq||'')}" aria-label="Search configurations"><div class="cfglist">${list.map(x=>`<button data-open="${esc(x.id)}" class="${x.id===ui.cfg?'sel':''}">${esc(x.name)}</button>`).join('')||'<div class="empty">No match</div>'}</div></div>`;
+}
+function renderProps(){
+  const c=cur(),el=$('#props');if(!c){el.innerHTML='';return}const sel=ui.sel;
+  if(sel?.t==='load'){const l=c.loads.find(q=>q.id===sel.id);if(!l){ui.sel=null;return renderProps()}
+    el.innerHTML=`<h2>${l.kind==='acc'?'Accessory':'Payload'}</h2>
+    <label>Name<input data-lf="name" value="${esc(l.name)}"></label>
+    <div class="row2"><label>Weight (${wU()})<input data-lf="w" data-ty="w" value="${wv(l.w)}" inputmode="numeric"></label><label>Type<select data-lf="kind"><option value="payload" ${l.kind==='payload'?'selected':''}>Payload</option><option value="acc" ${l.kind==='acc'?'selected':''}>Accessory</option></select></label></div>
+    <div class="row3"><label>Length (${lU()})<input data-lf="len" data-ty="l" value="${lv(l.len)}"></label><label>Width<input data-lf="wid" data-ty="l" value="${lv(l.wid)}"></label><label>Height<input data-lf="ht" data-ty="l" value="${lv(l.ht)}"></label></div>
+    <div class="row2"><label>Carried by<select data-lf="ui" data-ty="i">${c.units.map((u,i)=>`<option value="${i}" ${i===l.ui?'selected':''}>${esc(KINDN[u.kind])} ${esc(u.kind==='tractor'||u.kind==='trailer'?u.label:'')}</option>`).join('')}</select></label><label>Shape<select data-lf="shape"><option value="box" ${l.shape!=='cyl'?'selected':''}>Box</option><option value="cyl" ${l.shape==='cyl'?'selected':''}>Round (end-on)</option></select></label></div>
+    <div class="row2"><label>Front from ${l.ui?'kingpin':'steer'}<input id="lfx" data-lf="x" data-ty="l" value="${lv(l.x)}"></label><label>C.G. from load front<input data-lf="cg" data-ty="l" value="${l.cg==null?'':lv(l.cg)}" placeholder="center"></label></div>
+    <p class="small muted">Arrow keys nudge the load 1″ (Shift: 1 ft). Lengths take ${US()?'feet-inches like 12-6, or 150in':'metres'}.</p>
+    <div class="btns"><button id="ldDup">Duplicate</button><button id="ldDel" class="danger">Delete load</button></div>`;return}
+  if(sel?.t==='unit'&&c.units[sel.i]){const i=sel.i,u=c.units[i],from=i?'kingpin':'steer',nx=c.units[i+1];
+    el.innerHTML=`<h2>${esc(KINDN[u.kind])} ${u.kind==='tractor'||u.kind==='trailer'?esc(u.label):''}</h2>
+    <label>Label<input data-uf="label" value="${esc(u.label)}"></label>
+    <div class="row2"><label>Tare (${wU()})<input data-uf="tare" data-ty="w" value="${wv(u.tare)}" inputmode="numeric"></label><label>Tare C.G. from ${from}<input data-uf="tareCG" data-ty="l" value="${lv(u.tareCG)}"></label></div>
+    ${i?`<label>Coupling to unit ahead<select data-uf="joint"><option value="pin" ${jointOf(u)==='pin'?'selected':''}>Pinned (fifth wheel / free hinge)</option><option value="rigid" ${jointOf(u)==='rigid'?'selected':''}>Rigid (booster set to share load)</option></select></label>`:''}
+    ${nx?`<label>${u.kind==='trailer'?'Booster hinge':'Fifth wheel'} from ${from}<input data-uf="hitch" data-ty="l" value="${lv(u.hitch)}"></label>`:''}
+    <div class="row2"><label>Front from ${from}<input data-uf="front" data-ty="l" value="${lv(u.front)}"></label><label>Rear from ${from}<input data-uf="rear" data-ty="l" value="${lv(u.rear)}"></label></div>
+    ${u.kind==='trailer'?`<div class="row2"><label>Deck type<select data-uf="deckType">${DECKS.map(d=>`<option ${d===u.deckType?'selected':''}>${d}</option>`).join('')}</select></label><label>Width<input data-uf="width" data-ty="l" value="${lv(u.width||102)}"></label></div>
+    ${(()=>{const t=normType(u.deckType),pf=profile(u,cplTopOf(c,i)),det=DETACH.includes(t),fl=t.includes('Flatbed'),dv=(k,def)=>lv(u.deck?.[k]??def);return`<div class="row2"><label>${fl?'Deck height':t==='Stepdeck'?'Upper deck length':det?'Kingpin to deck joint':'Neck length'}<input data-df="${fl?'hi':'neck'}" data-ty="l" value="${fl?lv(pf.deck[0][1]):dv('neck',det?110:120)}"></label>${fl?'':`<label>${t==='Stepdeck'?'Upper deck height':'Neck height'}<input data-df="hi" data-ty="l" value="${dv('hi',cplTopOf(c,i)+12)}"></label>`}</div>${fl?'':`<div class="row2"><label>${t==='Stepdeck'?'Lower deck height':'Well height'}<input data-df="lo" data-ty="l" value="${dv('lo',t==='Stepdeck'?40:t==='Lowboy'?24:22)}"></label>${t==='Stepdeck'?'':`<label>Rear deck height<input data-df="rd" data-ty="l" value="${lv(pf.deck[pf.deck.length-1][1])}"></label>`}</div>`}`})()}`:''}
+    <h3>Axles</h3><div class="scroll"><table class="axt"><thead><tr><th>#</th><th>From ${from}</th><th>Rating</th><th>Tires</th><th>Tire in</th><th>Lift</th><th></th></tr></thead><tbody>
+    ${u.axles.map((a,ai)=>`<tr><td>${A?.axles?.find(o=>o.ui===i&&o.ai===ai)?.n??''}</td><td><input data-af="x" data-ai="${ai}" data-ty="l" value="${lv(a.x)}" style="width:62px"></td><td><input data-af="lim" data-ai="${ai}" data-ty="w" value="${wv(a.lim)}" style="width:64px"></td><td><select data-af="tires" data-ai="${ai}" style="width:46px;min-height:30px;padding:2px">${[2,4,8].map(n=>`<option ${n===(a.tires||4)?'selected':''}>${n}</option>`).join('')}</select></td><td><input data-af="tw" data-ai="${ai}" data-ty="n" value="${a.tw||11}" style="width:40px"></td><td><input type="checkbox" data-af="lift" data-ai="${ai}" ${a.lift?'checked':''} aria-label="Lifted"></td><td>${u.axles.length>1?`<button class="ghost danger" data-axdel="${ai}" aria-label="Remove axle" style="min-height:28px;padding:0 6px">×</button>`:''}</td></tr>`).join('')}</tbody></table></div>
+    <div class="btns"><button id="axAdd">+ Axle</button>${i>0?`<button id="unDel" class="danger">Remove unit</button>`:''}</div>
+    <h3>Add unit behind</h3><div class="btns" style="margin-top:0">${u.kind!=='booster'&&!nx?['jeep','trailer','booster'].map(k=>`<button data-addunit="${k}">+ ${KINDN[k]}</button>`).join(''):'<span class="small muted">Only the last unit can take another behind it.</span>'}</div>`;return}
+  el.innerHTML=`<h2>Configuration</h2><p class="small muted" style="margin-top:0">Click a load or a unit in the drawing to edit it.</p>
+  <label>Notes<textarea id="cfgNotes" rows="4">${esc(c.notes||'')}</textarea></label>
+  ${c.sheet?`<h3>Compared with your spreadsheet</h3><table><tbody>${sheetRows(c).map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="muted">${r[2]}</td></tr>`).join('')}</tbody></table><p class="small muted">Middle column is computed from this drawing; right is the spreadsheet value.</p>`:''}
+  <div class="btns"><button id="cfgDel" class="danger">Delete configuration</button></div>`;
+}
+function sheetRows(c){const s=c.sheet,A2=analyze(c),ax=A2.axles,mi=mainIdx(c),r=A2.refs,last=ax.length?ax[ax.length-1].X:0;const out=[];
+  if(c.units[mi]&&c.units[mi].kind==='trailer'){out.push(['Kingpin to rear axle',fL(last-r[mi]),fL(s.kcra)]);out.push(['Kingpin to rear of trailer',fL(c.units[mi].rear),fL(s.krt)])}
+  out.push(['Outer bridge (steer to last axle)',fL(last),fL(s.outer)]);if(ax[1])out.push(['Inner bridge (axle 2 to last)',fL(last-ax[1].X),fL(s.inner)]);
+  const A3=calc(c);out.push(['Overall length',fL(A3.len),fL(s.totalLen)]);return out}
+
+/* ---------- inventory ---------- */
+function cfgCount(k,id){return S.configs.filter(c=>c[k]===id).length}
+function invAxles(t){if(!t.units)return'–';return t.units.map(u=>KINDN[u.kind]+' '+u.axles.length).join(' · ')}
+function renderInv(){
+  const q=(ui.q||'').toLowerCase(),tab=ui.inv,cnt=k=>STAT.map(s=>`<span class="chip"><b>${S[k].filter(t=>t.status===s).length}</b>${s}</span>`).join('');
+  const m=t=>!q||JSON.stringify([t.id,t.location,t.notes,t.type,t.status,t.desc,t.make,t.model,t.year,t.vin,t.plate,t.engine,t.tag]).toLowerCase().includes(q);
+  let h=`<div class="toolbar"><div class="seg">${[['tractors','Tractors'],['trailers','Trailers'],['configs','Configurations']].map(([k,n])=>`<button data-inv="${k}" class="${tab===k?'on':''}">${n} <span class="muted">${S[k].length}</span></button>`).join('')}</div><input id="iq" placeholder="Search unit, location, notes" value="${esc(ui.q||'')}" style="max-width:280px"><span class="sp"></span><button id="csvBtn">Export CSV</button><button id="bakBtn">Backup file</button><button id="impBtn" type="button">Restore backup</button><input type="file" id="impFile" accept=".json" hidden></div><div id="impMsg"></div>`;
+  if(tab==='tractors'){h+=`<div class="chips">${cnt('tractors')}</div><div class="addrow"><label>New tractor unit #<input id="ntId" placeholder="T912"></label><label>Tare (${wU()})<input id="ntTare" inputmode="numeric" placeholder="21000"></label><button id="ntAdd" class="primary">Add tractor</button></div>
+    <div class="scroll"><table><thead><tr><th>Unit</th><th>Year · make · model</th><th>Status</th><th>Location</th><th class="r">Tare</th><th>Axles</th><th>Fifth wheel from steer</th><th>Engine</th><th>VIN · plate</th><th>Tires (steer / lift / drive)</th><th class="r">Configs</th><th>Notes</th><th></th></tr></thead><tbody>
+    ${S.tractors.filter(m).map(t=>`<tr><td><b>${esc(t.id)}</b></td><td class="small">${t.make?esc([t.year,t.make,t.model].join(' ')):'<span class="muted">not in truck list</span>'}</td><td><select data-tf="status" data-id="${esc(t.id)}" data-k="tractors">${STAT.map(s=>`<option ${s===t.status?'selected':''}>${s}</option>`).join('')}</select></td><td><input data-tf="location" data-id="${esc(t.id)}" data-k="tractors" value="${esc(t.location)}" style="min-width:110px"></td><td class="r"><input data-tf="tare" data-ty="w" data-id="${esc(t.id)}" data-k="tractors" value="${wv(t.tare)}" style="width:90px;text-align:right" placeholder="unknown"></td><td>${t.unit?`Steer + ${t.unit.axles.length-1}`:t.csvAxles?`${t.csvAxles} axles <span class="muted small">not measured</span>`:'<span class="muted">not measured</span>'}</td><td>${t.unit?fL(t.unit.hitch):'–'}</td><td class="small">${esc(t.engine||'')}</td><td class="small">${esc(t.vin||'')}${t.plate?'<br>'+esc(t.plate+' '+(t.plateState||'')):''}</td><td class="small">${esc([t.tires?.steer,t.tires?.lift,t.tires?.drive].filter(Boolean).join(' / '))}</td><td class="r">${cfgCount('tractor',t.id)}</td><td><input data-tf="notes" data-id="${esc(t.id)}" data-k="tractors" value="${esc(t.notes)}" style="min-width:140px"></td><td style="white-space:nowrap"><button data-newcfg-tr="${esc(t.id)}">Configure</button> <button class="ghost danger" data-del="tractors" data-id="${esc(t.id)}">Delete</button></td></tr>`).join('')}</tbody></table></div>`}
+  else if(tab==='trailers'){h+=`<div class="chips">${cnt('trailers')}</div><div class="addrow"><label>New trailer unit #<input id="nlId" placeholder="DL901"></label><label>Type<select id="nlType">${DECKS.map(d=>`<option>${d}</option>`).join('')}</select></label><label>Tare (${wU()})<input id="nlTare" inputmode="numeric" placeholder="20000"></label><label>Axles<input id="nlAx" inputmode="numeric" value="3"></label><label>Width<select id="nlW"><option value="102">8′ 6″</option><option value="120">10′</option></select></label><button id="nlAdd" class="primary">Add trailer</button></div>
+    <div class="scroll"><table><thead><tr><th>Unit</th><th>Description</th><th>Year · make · model</th><th>Type (drawing)</th><th>Status</th><th>Location</th><th class="r">Tare</th><th>Length · width · deck</th><th>Axles</th><th>Tires</th><th>VIN · plate</th><th>Pony motor</th><th>Sheet tag</th><th class="r">Configs</th><th>Notes</th><th></th></tr></thead><tbody>
+    ${S.trailers.filter(m).map(t=>`<tr><td><b>${esc(t.id)}</b>${t.extra?` <span class="small muted">${esc(t.extra)}</span>`:''}</td><td class="small">${esc(t.desc||'')}${t.capTons?` <b>${t.capTons} ton</b>`:''}</td><td class="small">${t.make?esc([t.year,t.make,t.model].filter(Boolean).join(' ')):'<span class="muted">not in trailer list</span>'}</td><td><select data-tf="type" data-id="${esc(t.id)}" data-k="trailers">${DECKS.map(d=>`<option ${d===t.type?'selected':''}>${d}</option>`).join('')}</select></td><td><select data-tf="status" data-id="${esc(t.id)}" data-k="trailers">${STAT.map(s=>`<option ${s===t.status?'selected':''}>${s}</option>`).join('')}</select></td><td><input data-tf="location" data-id="${esc(t.id)}" data-k="trailers" value="${esc(t.location)}" style="min-width:110px"></td><td class="r"><input data-tf="tare" data-ty="w" data-id="${esc(t.id)}" data-k="trailers" value="${wv(t.tare)}" style="width:90px;text-align:right" placeholder="unknown"></td><td class="small">${t.lengthFt?t.lengthFt+' ft':'–'} · ${fL(t.width)} · ${t.deckHt?t.deckHt+'″ deck':'–'}</td><td class="small">${t.cat==='trailer'||!t.cat?esc(invAxles(t)):esc((t.csvAxles||'–')+' · '+(t.cat==='jeep'?'jeep dolly':'dolly'))}</td><td class="small">${esc(t.tireSize||'')}</td><td class="small">${esc(t.vin||'')}${t.plate?'<br>'+esc(t.plate+' '+(t.plateState||'')):''}</td><td class="small">${esc(t.pony||'')}</td><td class="small">${esc(t.tag||'')}</td><td class="r">${cfgCount('trailer',t.id)}</td><td><input data-tf="notes" data-id="${esc(t.id)}" data-k="trailers" value="${esc(t.notes)}" style="min-width:140px"></td><td style="white-space:nowrap">${(t.cat||'trailer')==='trailer'?`<button data-newcfg-tl="${esc(t.id)}">Configure</button>`:''} <button class="ghost danger" data-del="trailers" data-id="${esc(t.id)}">Delete</button></td></tr>`).join('')}</tbody></table></div>`}
+  else{h+=`<div class="scroll"><table><thead><tr><th>Configuration</th><th>Tractor</th><th>Trailer</th><th class="r">Axles</th><th class="r">Length</th><th class="r">Tare GVW</th><th class="r">Loads</th><th>Status</th><th>Notes</th><th></th></tr></thead><tbody>
+    ${S.configs.filter(c=>!q||(c.name+' '+c.notes).toLowerCase().includes(q)).map(c=>{const a=calc(c);return`<tr><td><b>${esc(c.name)}</b>${c.assumed?.length?' <span class="small pm">check</span>':''}</td><td>${esc(c.tractor||'–')}</td><td>${esc(c.trailer||'–')}</td><td class="r">${c.units.reduce((t,u)=>t+u.axles.length,0)}</td><td class="r">${a.err?'–':fL(a.len)}</td><td class="r">${fN(c.units.reduce((t,u)=>t+(u.tare||0),0))}</td><td class="r">${c.loads.length}</td><td class="${a.status||''}">${a.err?'unstable':a.status==='ok'?'Legal':a.status==='pm'?'Permit':'Over'}</td><td class="small">${esc(c.notes)}</td><td style="white-space:nowrap"><button data-open="${esc(c.id)}">Open</button> <button class="ghost danger" data-del="configs" data-id="${esc(c.id)}">Delete</button></td></tr>`}).join('')}</tbody></table></div>`}
+  $('#vInv').innerHTML=h;const iq=$('#iq');if(ui._qf){iq.focus();iq.setSelectionRange(iq.value.length,iq.value.length);ui._qf=false}
+}
+
+/* ---------- save / export ---------- */
+function paintSave(){const m=$('#saveMsg'),b=$('#saveBtn');if(!m)return;m.className=dirty?'dirty':'';m.textContent=saving?'Saving…':dirty?'Unsaved changes':ui._saveNote||'';b.disabled=saving}
+function buildHTML(){const json=JSON.stringify(S).replace(/</g,'\\u003c');
+  return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>Heavy Haul Configurator</title>\n<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">\n<style id="css">'+SRC.css+'</style>\n</head>\n<body>\n<template id="shell">'+SRC.shell+'</template>\n<div id="app"><p style="padding:24px;font:15px Manrope,sans-serif;color:#5b6670">Loading the configurator…</p></div>\n<script type="application/json" id="state">'+json+'</scr'+'ipt>\n<script id="appjs">'+SRC.js+'</scr'+'ipt>\n</body>\n</html>\n'}
+async function save(){if(saving)return;const H=window.HHC_HOST;if(H){saving=true;paintSave();try{const r=await H.save(S);dirty=false;ui._saveNote=r&&r.note||'Saved'}catch(e){ui._saveNote='Not saved: '+((e&&e.message)||'try again')}saving=false;paintSave();$('#saveMsg').textContent=ui._saveNote;return}
+  if(!ART){ui._saveNote='Saving works on the published page. Use Inventory → Backup file here.';dirty=true;paintSave();$('#saveMsg').textContent=ui._saveNote;return}
+  saving=true;paintSave();keepUI();try{await ART.publish(buildHTML());dirty=false;ui._saveNote='Saved'}catch(e){const c=e&&e.code;ui._saveNote=c==='conflict'?'Someone else saved first; reloading their version':c==='not_writer'||c==='not_granted'?'Read-only: you can’t save this copy':'Save failed — try again'}saving=false;paintSave();if(!dirty)$('#saveMsg').textContent=ui._saveNote}
+async function offer(name,data){if(window.HHC_HOST){try{await window.HHC_HOST.download(name,data)}catch(e){flash('Could not save the file.')}return}if(!DL){flash('Downloads aren’t available in this view.');return}try{await DL.save({filename:name,data})}catch(e){if(e?.code!=='declined')flash('Could not save the file ('+(e?.code||'error')+').')}}
+function flash(t){ui._saveNote=t;paintSave();$('#saveMsg').textContent=t}
+const ftq=i=>i==null?'':Math.floor(Math.round(i)/12)+"' "+(Math.round(i)%12)+'"';
+const csvq=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function csv(){const rows=[['Truck','Truck Weight','Trailer','Trailer Weight','Total Length','Total Width','Total Weight','Number of Axles',...Array.from({length:13},(_,i)=>i?[`Axle ${i+1} Spacing`,`Axle ${i+1} Weight`]:['Axle 1 Weight']).flat(),'Kingpin To Rear Axle','Status','Notes']];
+  S.configs.forEach(c=>{const a=calc(c),ax=a.axles||[],tr=c.units[0],tl=c.units.slice(1).reduce((t,u)=>t+(u.tare||0),0),r=[c.tractor||'',tr.tare,c.trailer||'',tl,a.err?'':ftq(a.len),ftq(a.wid),c.units.reduce((t,u)=>t+(u.tare||0),0),ax.length];
+    for(let i=0;i<13;i++){if(i===0){r.push(ax[0]?ax[0].a.lim:'');continue}r.push(ax[i]?ftq(ax[i].X-ax[i-1].X):'',ax[i]?ax[i].a.lim:'')}
+    const mi=mainIdx(c);r.push(ax.length&&c.units[mi]?.kind==='trailer'?ftq(ax[ax.length-1].X-a.refs[mi]):'','',c.notes);rows.push(r)});
+  const inv=[['Kind','Unit','Year','Make','Model','Description','VIN','Plate','Status','Location','Tare','Type','Notes'],...S.tractors.map(t=>['Tractor',t.id,t.year||'',t.make||'',t.model||'','',t.vin||'',t.plate||'',t.status,t.location,t.tare||'','',t.notes]),...S.trailers.map(t=>[t.cat==='jeep'?'Jeep dolly':t.cat==='dolly'?'Dolly':'Trailer',t.id,t.year||'',t.make||'',t.model||'',t.desc||'',t.vin||'',t.plate||'',t.status,t.location,t.tare||'',t.type,t.notes])];
+  return rows.map(r=>r.map(csvq).join(',')).join('\n')+'\n\n'+inv.map(r=>r.map(csvq).join(',')).join('\n')+'\n'}
+function sheet(){const c=cur();const A2=calc(c);if(A2.err)return null;const sd=drawSide(c,A2,1400,{dims:true,print:true}),tp=drawTop(c,A2,1400),G=A2.groups;
+  const css=`:root{--bg:#fff;--ink:#101418;--mute:#5b6670;--line:#d9dee3;--y:#ffd84a;--red:#c1121f;--amb:#8a5a00;--metal:#c9d0d6;--load:#e6eaee;--hub:#fff;--sel:#0b4f8a}body{font:13px/1.45 Manrope,Arial,sans-serif;color:#101418;margin:24px}h1{font-size:22px;margin:0}table{border-collapse:collapse;width:100%;margin-top:10px}th,td{border:1px solid #d9dee3;padding:4px 6px;text-align:right}th:first-child,td:first-child{text-align:left}.ov{color:#c1121f;font-weight:700}.pm{color:#8a5a00;font-weight:700}svg{width:100%;height:auto}.lifted{fill:none;stroke:#101418;stroke-dasharray:3 2}.glass{fill:#dfe9f1;stroke:#101418}`+SRC.css.split('/* svg */')[1].split('@media')[0];
+  const st={ok:'Legal',pm:'Permit needed',ov:'Over permit limits'}[A2.status];
+  let img='';try{const cv=D.createElement('canvas'),sel=ui.sel;ui.sel=null;draw3(cv,scene3(c,A2,PAL(false)),1400,600,1.5);ui.sel=sel;img=`<img src="${cv.toDataURL('image/png')}" alt="3D view" style="width:100%;border:1px solid #d9dee3;margin-top:8px">`}catch(e){}
+  return`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(c.name)} weight sheet</title><style>${css}</style></head><body><h1>${esc(c.name)}</h1><p>${new Date().toLocaleDateString()} · Gross ${fW(A2.gross)} · ${st} · Overall ${fL(A2.len)} long, ${fL(A2.wid)} wide${c.loads.length?', load to '+fL(A2.ht)+' high':''}. All lengths ${US()?'in feet-inches':'in metres'}, weights in ${wU()}.</p>
+  ${img}<svg viewBox="0 0 1400 ${sd.H}" xmlns="http://www.w3.org/2000/svg">${sd.svg}</svg><svg viewBox="0 0 1400 ${tp.H}" xmlns="http://www.w3.org/2000/svg">${tp.svg}</svg>
+  <table><tr><th>Group</th>${G.map(g=>`<th>#${g.n} (axle ${g.ax.map(o=>o.n).join(',')})</th>`).join('')}<th>Total</th></tr>${[['Tare','tare'],['Accessories','acc'],['Payload','pay'],['Total','tot'],['Legal limit','legal'],['Permit limit','permit']].map(([n,k])=>`<tr><td>${n}</td>${G.map(g=>`<td class="${k==='tot'&&g.st!=='ok'?g.st:''}">${fN(g[k])}</td>`).join('')}<td>${k==='legal'?fN(80000):k==='permit'?'':fN(G.reduce((t,g)=>t+g[k],0))}</td></tr>`).join('')}</table>
+  <table><tr><th>Load</th><th>Type</th><th>Weight</th><th>L × W × H</th><th>Front from</th></tr>${c.loads.map(l=>`<tr><td>${esc(l.name)}</td><td>${l.kind==='acc'?'Accessory':'Payload'}</td><td>${fW(l.w)}</td><td>${fL(l.len)} × ${fL(l.wid)} × ${fL(l.ht)}</td><td>${fL(l.x)} from ${l.ui?'kingpin':'steer'} of ${esc(KINDN[c.units[l.ui]?.kind]||'')}</td></tr>`).join('')||'<tr><td colspan="5">No loads</td></tr>'}</table>
+  <p>Bridge formula: ${A2.brBad.length?A2.brBad.length+' of '+A2.br.length+' axle combinations exceed the legal formula.':'all axle combinations pass.'} ${c.notes?'Notes: '+esc(c.notes):''}</p></body></html>`}
+
+/* ---------- events ---------- */
+const app=$('#app');
+app.addEventListener('click',e=>{const t=e.target.closest('button,[data-load],[data-unit]');if(!t)return;const d=t.dataset,c=cur();
+  if(d.view){ui.view=d.view;return render()}
+  if(d.u){S.settings.units=d.u;touch();return render()}
+  if(d.vw){ui.vw=d.vw;return render()}
+  if(d.mode){ui.mode=d.mode;return renderLive()}
+  if(d.inv){ui.inv=d.inv;return render()}
+  if(d.open){ui.cfg=d.open;ui.sel=null;ui.view='config';return render()}
+  if(d.selload){ui.sel={t:'load',id:d.selload};return render()}
+  if(d.selunit!=null){ui.sel={t:'unit',i:+d.selunit};return render()}
+  if(d.axdel!=null)return commit(()=>c.units[ui.sel.i].axles.splice(+d.axdel,1));
+  if(d.addunit)return commit(()=>{const i=ui.sel.i,u=c.units[i],last=Math.max(...u.axles.map(a=>a.x)),k=d.addunit;
+    if(u.hitch==null)u.hitch=u.kind==='trailer'?(u.rear??last+30):Math.round(last-30);
+    const nu=k==='jeep'?{kind:'jeep',label:'Jeep',tare:6500,tareCG:200,axles:[{x:180,lim:20000,tires:4,tw:11},{x:240,lim:20000,tires:4,tw:11}],hitch:204,front:-30,rear:280}
+      :k==='booster'?{kind:'booster',label:'Booster',tare:6000,tareCG:110,axles:[{x:100,lim:20000,tires:4,tw:11},{x:160,lim:20000,tires:4,tw:11}],hitch:null,front:0,rear:200}
+      :defTrailer(null)[0];c.units.push(nu);ui.sel={t:'unit',i:c.units.length-1}});
+  if(d.newcfgTr!=null){ui.pickTr=d.newcfgTr;ui.view='config';return render()}
+  if(d.newcfgTl!=null){ui.pickTl=d.newcfgTl;ui.view='config';return render()}
+  if(d.del){if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='Confirm delete';return}return commit(()=>{S[d.del]=S[d.del].filter(x=>x.id!==d.id);if(d.del==='configs'&&ui.cfg===d.id)ui.cfg=S.configs[0]?.id||null})}
+  switch(t.id){
+    case'saveBtn':return save();
+    case'dispBtn':$('#dispMenu').hidden=!$('#dispMenu').hidden;return;
+    case'v3reset':V3.yaw=-1.0;V3.pitch=0.42;V3.zoom=1;V3.pan=[0,0];return paint3();
+    case'zIn':V3.zoom=Math.min(6,V3.zoom*1.25);return paint3();
+    case'zOut':V3.zoom=Math.max(0.5,V3.zoom/1.25);return paint3();
+    case'chgEq':{const r=$('#rail');r.scrollIntoView({behavior:'smooth',block:'start'});$('#selTr').focus();return}
+    case'dimBtn':ui.dims=!ui.dims;return render();
+    case'undoBtn':return doUndo();
+    case'buildBtn':return commit(()=>newConfig(ui.pickTr||$('#selTr').value,ui.pickTl??$('#selTl').value));
+    case'addPay':return addLoad('payload');case'addAcc':return addLoad('acc');
+    case'clrAs':return commit(()=>c.assumed=[]);
+    case'dupBtn':return commit(()=>{const n=clone(c);n.id=uid('c');n.name=c.name+' copy';n.loads.forEach(l=>l.id=uid('l'));S.configs.unshift(n);ui.cfg=n.id;ui.sel=null});
+    case'tmplBtn':return commit(()=>{const tu=clone(c.units[0]);let tr=S.tractors.find(x=>x.id===c.tractor);if(c.tractor){if(!tr){tr={id:c.tractor,status:'Available',location:'',notes:'',tires:{}};S.tractors.push(tr)}tr.unit=tu;tr.tare=tu.tare}
+      if(c.trailer&&c.units.length>1){let tl=S.trailers.find(x=>x.id===c.trailer);if(!tl){tl={id:c.trailer,base:c.trailer,tag:'',extra:'',status:'Available',location:'',notes:''};S.trailers.push(tl)}tl.units=clone(c.units.slice(1));tl.tare=tl.units.reduce((t,u)=>t+(u.tare||0),0);const m=tl.units.find(u=>u.kind==='trailer');if(m){tl.type=m.deckType;tl.width=m.width}}flash('Inventory records updated from this rig')});
+    case'printBtn':{const h=sheet();if(!h)return flash('Fix the unstable rig before exporting.');return offer(c.name.replace(/[^\w\- ]+/g,'')+' weight sheet.html',h)}
+    case'ldDel':return commit(()=>{c.loads=c.loads.filter(l=>l.id!==ui.sel.id);ui.sel=null});
+    case'ldDup':return commit(()=>{const l=clone(c.loads.find(q=>q.id===ui.sel.id));l.id=uid('l');l.name+=' copy';l.x+=l.len+12;c.loads.push(l);ui.sel={t:'load',id:l.id}});
+    case'axAdd':return commit(()=>{const u=c.units[ui.sel.i],last=u.axles[u.axles.length-1];u.axles.push({...clone(last),x:last.x+54,lift:false})});
+    case'unDel':return commit(()=>{const i=ui.sel.i;c.units.splice(i);c.units[i-1].hitch=c.units[i-1].kind==='tractor'?c.units[i-1].hitch:null;c.loads=c.loads.filter(l=>l.ui<i);ui.sel=null});
+    case'cfgDel':if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='Confirm delete';return}return commit(()=>{S.configs=S.configs.filter(x=>x.id!==c.id);ui.cfg=S.configs[0]?.id||null});
+    case'mpSet':return ui._here&&commit(()=>{const l=c.loads.find(q=>q.id===ui._mpId);l.w=Math.floor(ui._here.w/10)*10});
+    case'mpMove':return ui._best&&commit(()=>{const l=c.loads.find(q=>q.id===ui._mpId);l.x=ui._best.x});
+    case'brAll':ui.showAll=!ui.showAll;return renderBridge();
+    case'csvBtn':return offer('heavy-haul-inventory.csv',csv());
+    case'bakBtn':return offer('heavy-haul-backup.json',JSON.stringify(S,null,1));
+    case'impBtn':return $('#impFile').click();
+    case'impYes':return commit(()=>{S=ui._imp;ui._imp=null;migrate();ui.cfg=S.configs[0]?.id||null});
+    case'impNo':ui._imp=null;return render();
+    case'ntAdd':{const id=$('#ntId').value.trim();if(!id||S.tractors.some(x=>x.id===id))return flash(id?'That unit number exists':'Enter a unit number');return commit(()=>S.tractors.unshift({id,status:'Available',location:'',notes:'',tires:{},unit:null,tare:pW($('#ntTare').value)}))}
+    case'nlAdd':{const id=$('#nlId').value.trim();if(!id||S.trailers.some(x=>x.id===id))return flash(id?'That unit number exists':'Enter a unit number');const t={id,base:id,tag:'',extra:'',status:'Available',location:'',notes:'',type:$('#nlType').value,tare:pW($('#nlTare').value),width:+$('#nlW').value,axles:Math.max(1,Math.min(8,parseInt($('#nlAx').value)||3))};t.units=defTrailer(t);delete t.axles;return commit(()=>S.trailers.unshift(t))}
+  }
+});
+app.addEventListener('change',e=>{const t=e.target,d=t.dataset,c=cur();
+  if(t.id==='impFile'){const f=t.files[0];if(!f)return;f.text().then(x=>{try{const o=JSON.parse(x);if(!o.configs||!o.tractors||!o.trailers)throw 0;ui._imp=o;$('#impMsg').innerHTML=`<div class="warn">Replace all current data with this backup (${o.tractors.length} tractors, ${o.trailers.length} trailers, ${o.configs.length} configurations)? <button id="impYes" class="primary">Replace</button><button id="impNo">Cancel</button></div>`}catch(err){$('#impMsg').innerHTML='<div class="warn err">That file isn’t a backup from this tool.</div>'}});return}
+  if(d.d3){V3.show[d.d3]=t.checked;keep3();return renderLive()}
+  if(t.id==='selTr'){ui.pickTr=t.value;return}if(t.id==='selTl'){ui.pickTl=t.value;return}
+  if(t.id==='cfgName')return commit(()=>c.name=t.value.trim()||c.name);
+  if(t.id==='cfgNotes')return commit(()=>c.notes=t.value);
+  const val=()=>d.ty==='w'?pW(t.value):d.ty==='l'?pL(t.value):d.ty==='n'?parseFloat(t.value):d.ty==='i'?+t.value:t.value;
+  if(d.set){let v=parseFloat(String(t.value).replace(/[, ]/g,''));if(isNaN(v))return render();if(d.k)v=v/+d.k;else if(!US())v=v/0.45359237;return commit(()=>{const [a,b]=d.set.split('.');if(b)S.settings[a][b]=v;else S.settings[a]=v})}
+  if(d.tf){const v=d.ty==='w'?pW(t.value):t.value;return commit(()=>{const o=S[d.k].find(x=>x.id===d.id);o[d.tf]=v;if(d.tf==='type'&&o.units)o.units.forEach(u=>{if(u.kind==='trailer')u.deckType=v})})}
+  if(d.lf){const l=c.loads.find(q=>q.id===ui.sel.id);let v=val();if(d.lf==='cg'&&t.value.trim()==='')v=null;else if(v==null||(typeof v==='number'&&isNaN(v)))return renderProps();
+    return commit(()=>{if(d.lf==='ui'){const A0=refsOf(c);const X=A0[l.ui]+l.x;l.ui=v;l.x=Math.round(X-A0[v])}else l[d.lf]=v})}
+  if(d.uf){const u=c.units[ui.sel.i];const v=val();if(v==null||(typeof v==='number'&&isNaN(v)))return renderProps();return commit(()=>u[d.uf]=d.ty==='l'?Math.round(v):v)}
+  if(d.df){const u=c.units[ui.sel.i];const v=val();if(v==null)return renderProps();return commit(()=>{u.deck=u.deck||{};u.deck[d.df]=Math.round(v)})}
+  if(d.af){const a=c.units[ui.sel.i].axles[+d.ai];let v=d.af==='lift'?t.checked:d.af==='tires'?+t.value:val();if(v==null||(typeof v==='number'&&isNaN(v)))return renderProps();return commit(()=>{a[d.af]=d.af==='x'?Math.round(v):v;if(d.af==='x')c.units[ui.sel.i].axles.sort((p,q)=>p.x-q.x)})}
+});
+app.addEventListener('input',e=>{if(e.target.id==='cq'){ui.cq=e.target.value;renderRail();const q=$('#cq');q.focus();q.setSelectionRange(q.value.length,q.value.length)}if(e.target.id==='iq'){ui.q=e.target.value;ui._qf=true;renderInv()}});
+// drag
+let drag=null;
+app.addEventListener('pointerdown',e=>{const fig=$('#fig');if(!fig.contains(e.target)||!drawn)return;const c=cur();const ld=e.target.closest('[data-load]'),hd=e.target.closest('[data-hitch]'),un=e.target.closest('[data-unit]');
+  if(ld){const l=c.loads.find(q=>q.id===ld.dataset.load);push();drag={t:'load',l,sx:e.clientX,x0:l.x,moved:false};if(!(ui.sel?.t==='load'&&ui.sel.id===l.id)){ui.sel={t:'load',id:l.id};renderRail();renderProps()}}
+  else if(hd){const u=c.units[+hd.dataset.hitch];push();drag={t:'hitch',u,sx:e.clientX,x0:u.hitch,moved:false}}
+  else if(un){ui.sel={t:'unit',i:+un.dataset.unit};render();return}
+  else{if(ui.sel){ui.sel=null;render()}return}
+  fig.setPointerCapture(e.pointerId);e.preventDefault()});
+let raf=0;
+app.addEventListener('pointermove',e=>{if(!drag)return;const dx=(e.clientX-drag.sx)/drawn.s;if(Math.abs(e.clientX-drag.sx)>2)drag.moved=true;const c=cur();
+  if(drag.t==='load'){const u=c.units[drag.l.ui];let x=Math.round(drag.x0+dx);x=Math.max((u.front??0)-drag.l.len+12,Math.min((u.rear??0)-12,x));drag.l.x=x}
+  else{const u=drag.u;drag.u.hitch=Math.round(Math.max((u.front??0)+12,Math.min((u.rear??0)+(u.kind==='trailer'?30:-12),drag.x0+dx)))}
+  if(!raf)raf=requestAnimationFrame(()=>{raf=0;renderLive();const fx=$('#lfx');if(fx&&drag?.t==='load')fx.value=lv(drag.l.x)})});
+const endDrag=()=>{if(!drag)return;if(drag.moved){touch();render()}else undo.pop();drag=null};
+app.addEventListener('pointerup',endDrag);app.addEventListener('pointercancel',endDrag);
+D.addEventListener('keydown',e=>{const tg=e.target.tagName;if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();return save()}
+  if(/INPUT|TEXTAREA|SELECT/.test(tg))return;if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();return doUndo()}
+  const c=cur();if(ui.view!=='config'||!c||ui.sel?.t!=='load')return;const l=c.loads.find(q=>q.id===ui.sel.id);if(!l)return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();commit(()=>l.x+=(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?12:1))}
+  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();commit(()=>{c.loads=c.loads.filter(q=>q.id!==l.id);ui.sel=null})}});
+function doUndo(){if(!undo.length)return;S=JSON.parse(undo.pop());if(!cur())ui.cfg=S.configs[0]?.id||null;ui.sel=null;touch();render()}
+const ro=new ResizeObserver(()=>{if(ui.view==='config'&&cur())renderLive()});ro.observe($('.figwrap'));
+render();
+(async()=>{for(let k=0;k<40&&!window.claude?.use;k++)await new Promise(r=>setTimeout(r,100));if(!window.claude?.use)return;try{ART=await window.claude.use('artifact')}catch(e){ART=null}try{DL=await window.claude.use('downloads')}catch(e){DL=null}paintSave()})();
+}
+};
+</script>
+<style>.grid{min-height:0!important}.top{position:static!important}</style>
+<script>
+(function(){
+  var booted=false,pending=null,lastH=0;
+  function send(type,extra){var m={isStreamlitMessage:true,type:type};for(var k in extra)m[k]=extra[k];window.parent.postMessage(m,'*')}
+  window.HHC_HOST={
+    save:function(state){return new Promise(function(res,rej){var nonce=Date.now()+'-'+Math.random().toString(36).slice(2);pending={nonce:nonce,res:res,rej:rej};
+      send('streamlit:setComponentValue',{value:{action:'save',nonce:nonce,state:state},dataType:'json'});
+      setTimeout(function(){if(pending&&pending.nonce===nonce){pending=null;rej(new Error('the server did not answer'))}},30000)})},
+    download:function(name,data){var b=data instanceof Blob?data:new Blob([data]),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},2000);return Promise.resolve()}
+  };
+  function height(){var h=Math.ceil(document.documentElement.scrollHeight);if(Math.abs(h-lastH)>2){lastH=h;send('streamlit:setFrameHeight',{height:h})}}
+  window.addEventListener('message',function(e){var d=e.data;if(!d||d.type!=='streamlit:render')return;var a=d.args||{};
+    if(!booted){booted=true;document.getElementById('state').textContent=JSON.stringify(a.state||{});window.__boot();new ResizeObserver(height).observe(document.body);height()}
+    if(pending&&a.ack&&a.ack.nonce===pending.nonce){var p=pending;pending=null;if(a.ack.ok)p.res({note:a.ack.note});else p.rej(new Error(a.ack.error||'save failed'))}
+  });
+  send('streamlit:componentReady',{apiVersion:1});
+})();
+</script>
+</body>
+</html>
