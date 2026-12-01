@@ -56,6 +56,7 @@ If two people save at the same time, the second save is refused rather than over
 ## Using it
 
 - **Configure:** pick a tractor and trailer, press **Build configuration** and add loads. Drag loads along the deck in the 3D or side view. Use **Display** in the 3D view to show or hide the legal envelope, axle-group percentages and labels.
+- **Stretch trailers:** rigs built on a stretch RGN or stretch flatbed show a **Stretch** slider above the drawing. It opens the trailer in the model's stop increments, up to its maximum. The axles, rear deck and any booster move back, and axle loads, bridge formula and length update. Set each model's maximum and stop spacing under **Inventory → Trailers → Stretch limits by model**. Three XL multi-axle models start from estimates; check them.
 - **Inventory:** set status, location, notes and tare for each unit. Search across unit number, make, model, VIN, plate and notes.
 - **Save** is the button at the top right of the app (or Ctrl+S).
 - **Sidebar** (open it with the › arrow at the top left):
