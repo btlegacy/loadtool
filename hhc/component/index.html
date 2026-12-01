@@ -152,7 +152,7 @@ td.pm{background:color-mix(in srgb,var(--y) 25%,transparent)}
       <label><input type="checkbox" data-d3="lbl"> Load labels</label>
       <label><input type="checkbox" data-d3="ghost"> See-through tractor</label>
       <label><input type="checkbox" data-d3="logo"> Company logo on tractor doors</label>
-      <label><input type="checkbox" data-d3="pics"> Commodity pictures on loads</label>
+      <label><input type="checkbox" data-d3="pics"> Commodity pictures and 3D models</label>
       <button id="v3reset">Reset view</button></div></div>
       <div class="ovr"><button id="chgEq">Change equipment</button></div>
       <div class="ovz"><button id="zIn" aria-label="Zoom in">+</button><button id="zOut" aria-label="Zoom out">−</button></div></div><span class="fighint" id="fighint"></span></div>
@@ -355,6 +355,90 @@ async function processImage(file,removeBg){const url=URL.createObjectURL(file);t
   let x0=W,y0=H,x1=-1,y1=-1;for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(a[(y*W+x)*4+3]>8){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
   g.putImageData(d,0,0);if(x1<0)return null;const out=D.createElement('canvas');out.width=x1-x0+1;out.height=y1-y0+1;out.getContext('2d').drawImage(cv,x0,y0,out.width,out.height,0,0,out.width,out.height);
   const w=out.toDataURL('image/webp',0.82);return w.startsWith('data:image/webp')?w:out.toDataURL('image/png')}finally{URL.revokeObjectURL(url)}}
+/* ---------- 3D models (STL): exterior surfaces kept in detail, compressed, drawn with WebGL ---------- */
+const MESHC={},tick=()=>new Promise(r=>setTimeout(r,0)),MESH_BUDGET=70000;
+const b64e=u8=>{let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s)};
+const b64d=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+async function zipBytes(u8,inflate){const cs=inflate?new DecompressionStream('deflate'):new CompressionStream('deflate');return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(cs)).arrayBuffer())}
+async function encodeMesh(M){const nv=M.v.length/3,nt=M.f.length/3,big=nv>65535,ib=big?Uint32Array.from(M.f):Uint16Array.from(M.f),vb=new Uint8Array(M.v.buffer,M.v.byteOffset,M.v.byteLength),raw=new Uint8Array(vb.length+ib.byteLength+nt);
+  raw.set(vb,0);raw.set(new Uint8Array(ib.buffer),vb.length);raw.set(M.c,vb.length+ib.byteLength);return{fmt:2,nv,nt,big,ext:M.ext,pal:M.pal,b64:b64e(await zipBytes(raw,false))}}
+async function decodeMesh(m){if(m.fmt!==2)return{v:Uint16Array.from(m.v,x=>Math.round(x*65.535)),f:Uint32Array.from(m.f),c:Uint8Array.from(m.c||[]),ext:m.ext,pal:m.pal};
+  const raw=await zipBytes(b64d(m.b64),true),vb=m.nv*6,ib=m.nt*3*(m.big?4:2);return{v:new Uint16Array(raw.slice(0,vb).buffer),f:m.big?new Uint32Array(raw.slice(vb,vb+ib).buffer):new Uint16Array(raw.slice(vb,vb+ib).buffer),c:raw.slice(vb+ib,vb+ib+m.nt),ext:m.ext,pal:m.pal}}
+function meshOf(cm){if(!cm||!cm.mesh)return null;let k=MESHC[cm.id];if(k&&k.src===cm.mesh)return k.ready?k:null;k={src:cm.mesh,ready:false,id:cm.id};MESHC[cm.id]=k;
+  decodeMesh(cm.mesh).then(d=>{Object.assign(k,d,{ready:true});setTimeout(()=>{if(ui.view==='config'&&cur())renderLive()},0)}).catch(()=>{});return null}
+/* WebGL: one hidden canvas shared by every model; a shading program for display and an ID program for finding exterior triangles */
+const GLX={};
+function glx(){if(GLX.tried)return GLX.gl;GLX.tried=true;try{const cv=D.createElement('canvas'),gl=cv.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:true,preserveDrawingBuffer:true});if(!gl)return null;
+  const mk=fs=>{const pr=gl.createProgram();for(const[t,src]of[[gl.VERTEX_SHADER,GLX_VS],[gl.FRAGMENT_SHADER,fs]]){const sh=gl.createShader(t);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));gl.attachShader(pr,sh)}gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr));return pr};
+  GLX.shade=mk(GLX_FS);GLX.ids=mk(GLX_ID);GLX.cv=cv;GLX.gl=gl;GLX.bufs=new Map();return gl}catch(e){console.warn('WebGL unavailable',e);GLX.gl=null;return null}}
+const GLX_VS=`#version 300 es
+layout(location=0) in vec3 p;layout(location=1) in float c;uniform vec3 o,sz,t,R,U,Dd;uniform vec4 vp;uniform vec2 wh;out vec3 wp;out float cc;
+void main(){vec3 w=o+p*sz;vec3 q=w-t;float sx=vp.x+vp.z*dot(q,R);float sy=vp.y-vp.z*dot(q,U);wp=w;cc=c;gl_Position=vec4(sx/wh.x*2.-1.,1.-sy/wh.y*2.,-dot(q,Dd)/vp.w,1.);}`;
+const GLX_FS=`#version 300 es
+precision highp float;in vec3 wp;in float cc;uniform vec3 L,Dd,c0,c1;out vec4 o;
+void main(){vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));if(dot(n,Dd)<0.)n=-n;float d=max(0.,dot(n,L));vec3 h=normalize(L+Dd);float sp=pow(max(0.,dot(n,h)),28.)*.22;float rim=.10*(1.-abs(dot(n,Dd)));vec3 b=cc<.5?c0:c1;o=vec4(min(b*(.42+.58*d)+sp-rim,vec3(1.)),1.);}`;
+const GLX_ID=`#version 300 es
+precision highp float;in float cc;out vec4 o;void main(){o=vec4(mod(cc,256.),mod(floor(cc/256.),256.),floor(cc/65536.),255.)/255.;}`;
+function glUniforms(gl,pr,u){for(const k in u){const loc=gl.getUniformLocation(pr,k);if(!loc)continue;const v=u[k];v.length===4?gl.uniform4fv(loc,v):v.length===3?gl.uniform3fv(loc,v):gl.uniform2fv(loc,v)}}
+function hexRGB(h){return[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255)}
+function glMeshBuf(k){const gl=GLX.gl;let b=GLX.bufs.get(k.id);if(b&&b.src===k.src)return b;if(b){gl.deleteBuffer(b.p);gl.deleteBuffer(b.c);gl.deleteVertexArray(b.vao)}
+  const nt=k.f.length/3,P=new Uint16Array(nt*9),C=new Uint8Array(nt*3);for(let t=0;t<nt;t++)for(let j=0;j<3;j++){const vi=k.f[t*3+j];P[t*9+j*3]=k.v[vi*3];P[t*9+j*3+1]=k.v[vi*3+1];P[t*9+j*3+2]=k.v[vi*3+2];C[t*3+j]=k.c[t]||0}
+  const vao=gl.createVertexArray();gl.bindVertexArray(vao);const p=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,p);gl.bufferData(gl.ARRAY_BUFFER,P,gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.UNSIGNED_SHORT,true,0,0);
+  const c=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,c);gl.bufferData(gl.ARRAY_BUFFER,C,gl.STATIC_DRAW);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,1,gl.UNSIGNED_BYTE,false,0,0);gl.bindVertexArray(null);
+  b={src:k.src,p,c,vao,n:nt*3};GLX.bufs.set(k.id,b);return b}
+/* draw one model into the shared canvas with the 3D view's camera; caller composites the canvas */
+function glDrawMesh(k,box,cam){const gl=glx();if(!gl)return false;const cv=GLX.cv;if(cv.width!==cam.W||cv.height!==cam.H){cv.width=cam.W;cv.height=cam.H}
+  gl.viewport(0,0,cam.W,cam.H);gl.clearColor(0,0,0,0);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);
+  const b=glMeshBuf(k);gl.useProgram(GLX.shade);glUniforms(gl,GLX.shade,{o:box.o,sz:box.sz,t:cam.t,R:cam.r,U:cam.u,Dd:cam.d,vp:[cam.ox,cam.oy,cam.s,cam.dmax],wh:[cam.W,cam.H],L:cam.L,c0:hexRGB(k.pal?.[0]||'#e8b021'),c1:hexRGB(k.pal?.[1]||'#232628')});
+  gl.bindVertexArray(b.vao);gl.drawArrays(gl.TRIANGLES,0,b.n);gl.bindVertexArray(null);return true}
+/* side view picture of a decoded model, for the 2D drawing and thumbnails */
+function meshSideImage(dec){const gl=glx();if(!gl)return null;const e=dec.ext||[1,.5,.6],W=900,H=Math.max(40,Math.round(W*e[2]/e[0])),k={id:'__side'+Math.random(),src:dec,...dec};
+  const ok=glDrawMesh(k,{o:[0,0,0],sz:[W,W*e[1]/e[0],H]},{W,H,t:[W/2,0,H/2],r:[1,0,0],u:[0,0,1],d:[0,-1,0],ox:W/2,oy:H/2,s:1,dmax:W*4,L:(()=>{const l=[-.35,-.6,.72],m=Math.hypot(...l);return l.map(x=>x/m)})()});
+  const b=GLX.bufs.get(k.id);if(b){gl.deleteBuffer(b.p);gl.deleteBuffer(b.c);gl.deleteVertexArray(b.vao);GLX.bufs.delete(k.id)}if(!ok)return null;
+  const w=GLX.cv.toDataURL('image/webp',.88);return w.startsWith('data:image/webp')?w:GLX.cv.toDataURL('image/png')}
+/* ---- import: weld, keep exterior triangles, thin to budget, orient bucket-forward ---- */
+function clusterMesh(V,F,cell,mn){const nv=V.length/3,K=1<<15,id=new Map(),cnt=[],map=new Uint32Array(nv);let rep=new Float64Array(1<<16),n=0;
+  for(let i=0;i<nv;i++){const key=(Math.floor((V[i*3]-mn[0])/cell)*K+Math.floor((V[i*3+1]-mn[1])/cell))*K+Math.floor((V[i*3+2]-mn[2])/cell);let j=id.get(key);
+    if(j===undefined){j=n++;id.set(key,j);cnt.push(0);if(n*3>rep.length){const r2=new Float64Array(rep.length*2);r2.set(rep);rep=r2}}cnt[j]++;rep[j*3]+=V[i*3];rep[j*3+1]+=V[i*3+1];rep[j*3+2]+=V[i*3+2];map[i]=j}
+  for(let j=0;j<n;j++){rep[j*3]/=cnt[j];rep[j*3+1]/=cnt[j];rep[j*3+2]/=cnt[j]}
+  const dedupe=n<=200000,seen=new Set(),out=[];for(let t=0;t<F.length;t+=3){const a=map[F[t]],b=map[F[t+1]],c=map[F[t+2]];if(a===b||b===c||a===c)continue;if(dedupe){let x=a,y=b,z=c,s;if(x>y){s=x;x=y;y=s}if(y>z){s=y;y=z;z=s}if(x>y){s=x;x=y;y=s}const key=(x*n+y)*n+z;if(seen.has(key))continue;seen.add(key)}out.push(a,b,c)}
+  return compactMesh(rep.subarray(0,n*3),out)}
+function compactMesh(V,F){const re=new Int32Array(V.length/3).fill(-1);let n=0;const nf=new Uint32Array(F.length);for(let i=0;i<F.length;i++){const v=F[i];if(re[v]<0)re[v]=n++;nf[i]=re[v]}const nv=new Float32Array(n*3);for(let v=0;v<re.length;v++)if(re[v]>=0){nv[re[v]*3]=V[v*3];nv[re[v]*3+1]=V[v*3+1];nv[re[v]*3+2]=V[v*3+2]}return{V:nv,F:nf}}
+async function glExterior(V,F,R){const gl=glx();if(!gl)throw new Error('This browser cannot run WebGL, which the 3D model import needs.');const nt=F.length/3;
+  const fb=gl.createFramebuffer(),cb=gl.createRenderbuffer(),db=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,cb);gl.renderbufferStorage(gl.RENDERBUFFER,gl.RGBA8,R,R);gl.bindRenderbuffer(gl.RENDERBUFFER,db);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,R,R);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,cb);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,db);
+  const P=new Float32Array(nt*9),I=new Float32Array(nt*3);for(let t=0;t<nt;t++){for(let j=0;j<3;j++){const v=F[t*3+j];P[t*9+j*3]=V[v*3];P[t*9+j*3+1]=V[v*3+1];P[t*9+j*3+2]=V[v*3+2];I[t*3+j]=t+1}}
+  const vao=gl.createVertexArray();gl.bindVertexArray(vao);const pb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,P,gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+  const ib=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,ib);gl.bufferData(gl.ARRAY_BUFFER,I,gl.STATIC_DRAW);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,1,gl.FLOAT,false,0,0);
+  const nv=V.length/3,c=[0,0,0];for(let i=0;i<nv;i++){c[0]+=V[i*3]/nv;c[1]+=V[i*3+1]/nv;c[2]+=V[i*3+2]/nv}let rad=0;for(let i=0;i<nv;i++)rad=Math.max(rad,Math.hypot(V[i*3]-c[0],V[i*3+1]-c[1],V[i*3+2]-c[2]));
+  const seen=new Uint8Array(nt),px=new Uint8Array(R*R*4),dirs=[];for(const el of[-25,0,22,45,68])for(let az=0;az<360;az+=(el===-25?45:24))dirs.push([el,az]);dirs.push([90,0],[-90,0]);
+  gl.useProgram(GLX.ids);gl.viewport(0,0,R,R);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);
+  for(const[el,az]of dirs){const e=el*Math.PI/180,a=az*Math.PI/180,d=[Math.cos(e)*Math.cos(a),Math.cos(e)*Math.sin(a),Math.sin(e)],up=Math.abs(d[2])<.9?[0,0,1]:[1,0,0];let r=[up[1]*d[2]-up[2]*d[1],up[2]*d[0]-up[0]*d[2],up[0]*d[1]-up[1]*d[0]];const rm=Math.hypot(...r);r=r.map(x=>x/rm);const u=[d[1]*r[2]-d[2]*r[1],d[2]*r[0]-d[0]*r[2],d[0]*r[1]-d[1]*r[0]];
+    gl.clearColor(0,0,0,0);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);glUniforms(gl,GLX.ids,{o:[0,0,0],sz:[1,1,1],t:c,R:r,U:u,Dd:d,vp:[R/2,R/2,R/2/rad/1.02,rad*2.1],wh:[R,R]});
+    gl.drawArrays(gl.TRIANGLES,0,nt*3);gl.readPixels(0,0,R,R,gl.RGBA,gl.UNSIGNED_BYTE,px);for(let i=0;i<px.length;i+=4){const k=px[i]+(px[i+1]<<8)+(px[i+2]<<16);if(k)seen[k-1]=1}await tick()}
+  gl.bindVertexArray(null);gl.deleteBuffer(pb);gl.deleteBuffer(ib);gl.deleteVertexArray(vao);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(fb);gl.deleteRenderbuffer(cb);gl.deleteRenderbuffer(db);
+  const keep=[];for(let t=0;t<nt;t++)if(seen[t])keep.push(F[t*3],F[t*3+1],F[t*3+2]);return compactMesh(V,keep)}
+function orientMesh(V,F,dims){const nv=V.length/3,mn=[1e30,1e30,1e30],mx=[-1e30,-1e30,-1e30];for(let i=0;i<nv;i++)for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],V[i*3+k]);mx[k]=Math.max(mx[k],V[i*3+k])}const ext=mx.map((v,k)=>v-mn[k]);
+  const Lx=ext.indexOf(Math.max(...ext)),o=[0,1,2].filter(k=>k!==Lx);let up=o.includes(2)?2:o[1];
+  if(dims&&dims.len&&dims.ht&&dims.wid){const e1=Math.abs(ext[o[1]]/ext[Lx]-dims.ht/dims.len)+Math.abs(ext[o[0]]/ext[Lx]-dims.wid/dims.len),e2=Math.abs(ext[o[0]]/ext[Lx]-dims.ht/dims.len)+Math.abs(ext[o[1]]/ext[Lx]-dims.wid/dims.len);up=e1<=e2?o[1]:o[0]}
+  const eL=[0,0,0],eU=[0,0,0];eL[Lx]=1;eU[up]=1;const ex=eL.map(v=>-v),ez=eU,ey=[ez[1]*ex[2]-ez[2]*ex[1],ez[2]*ex[0]-ez[0]*ex[2],ez[0]*ex[1]-ez[1]*ex[0]];
+  const W=new Float64Array(nv*3);for(let i=0;i<nv;i++){const p0=V[i*3],p1=V[i*3+1],p2=V[i*3+2];W[i*3]=p0*ex[0]+p1*ex[1]+p2*ex[2];W[i*3+1]=p0*ey[0]+p1*ey[1]+p2*ey[2];W[i*3+2]=p0*ez[0]+p1*ez[1]+p2*ez[2]}
+  const a=[1e30,1e30,1e30],b=[-1e30,-1e30,-1e30];for(let i=0;i<nv;i++)for(let k=0;k<3;k++){a[k]=Math.min(a[k],W[i*3+k]);b[k]=Math.max(b[k],W[i*3+k])}
+  const Q=new Uint16Array(nv*3);for(let i=0;i<nv;i++)for(let k=0;k<3;k++)Q[i*3+k]=Math.round((W[i*3+k]-a[k])/((b[k]-a[k])||1)*65535);return{v:Q,f:F,ext:[b[0]-a[0],b[1]-a[1],b[2]-a[2]]}}
+function meshColors(Q,F){const nt=F.length/3,c=new Uint8Array(nt);for(let t=0;t<nt;t++){const y=(Q[F[t*3]*3+1]+Q[F[t*3+1]*3+1]+Q[F[t*3+2]*3+1])/3/65535,z=(Q[F[t*3]*3+2]+Q[F[t*3+1]*3+2]+Q[F[t*3+2]*3+2])/3/65535;const x=(Q[F[t*3]*3]+Q[F[t*3+1]*3]+Q[F[t*3+2]*3])/3/65535;c[t]=z<.38&&Math.abs(y-.5)>.33&&x>.32?1:0}return c}
+async function importSTL(file,dims,say){const buf=await file.arrayBuffer(),dv=new DataView(buf),n=buf.byteLength>=84?dv.getUint32(80,true):0;let V;
+  if(n&&84+50*n===buf.byteLength){V=new Float32Array(n*9);for(let i=0;i<n;i++){const o=84+50*i+12;for(let k=0;k<9;k++)V[i*9+k]=dv.getFloat32(o+k*4,true)}}
+  else{const txt=new TextDecoder().decode(buf),re=/vertex\s+([-+\d.eE]+)\s+([-+\d.eE]+)\s+([-+\d.eE]+)/g,a=[];let m;while((m=re.exec(txt)))a.push(+m[1],+m[2],+m[3]);if(a.length<9)throw new Error('That file is not an STL model.');V=Float32Array.from(a.slice(0,a.length-a.length%9))}
+  const nt=V.length/9;say(`Reading ${nt.toLocaleString()} triangles…`);await tick();
+  const mn=[1e30,1e30,1e30],mx=[-1e30,-1e30,-1e30];for(let i=0;i<V.length;i+=3)for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],V[i+k]);mx[k]=Math.max(mx[k],V[i+k])}const big=Math.max(...mx.map((v,k)=>v-mn[k]))||1;
+  let M=clusterMesh(V,Uint32Array.from({length:V.length/3},(_,i)=>i),big/2000,mn);V=null;say(`Finding the outside surfaces of ${(M.F.length/3).toLocaleString()} triangles…`);await tick();
+  M=await glExterior(M.V,M.F,1600);console.debug('hhc stl: exterior',M.F.length/3);
+  for(let cell=big/320,k=0;k<14&&M.F.length/3>MESH_BUDGET;k++,cell*=1.15){say(`Simplifying: ${(M.F.length/3).toLocaleString()} triangles…`);await tick();M=clusterMesh(M.V,M.F,cell,mn);console.debug('hhc stl: cell',cell.toFixed(2),M.F.length/3)}
+  say('Final clean-up…');await tick();M=await glExterior(M.V,M.F,2048);console.debug('hhc stl: final',M.F.length/3);
+  const o=orientMesh(M.V,M.F,dims),dec={v:o.v,f:o.f,ext:o.ext,pal:['#e8b021','#232628']};dec.c=meshColors(dec.v,dec.f);return{dec,mesh:await encodeMesh(dec)}}
+async function turnMesh(mesh,how){const d=await decodeMesh(mesh),v=Uint16Array.from(d.v);for(let i=0;i<v.length;i+=3){if(how==='around'){v[i]=65535-v[i];v[i+1]=65535-v[i+1]}else{v[i+1]=65535-v[i+1];v[i+2]=65535-v[i+2]}}
+  const dec={...d,v,f:Uint32Array.from(d.f)};dec.c=meshColors(dec.v,dec.f);return{dec,mesh:await encodeMesh(dec)}}
+
 function addLoad(kind,cm){const c=cur();if(!c)return;const i=kind==='acc'?0:mainIdx(c),u=c.units[i],n=c.loads.length+1;
   let l;if(kind==='acc'){const m=mainIdx(c),mu=c.units[m];l={id:uid('l'),name:'Chains & binders',kind:'acc',w:500,len:36,wid:36,ht:18,shape:'box',ui:m,x:Math.round((mu.rear??200)-48),cg:null}}
   else{const p=u.kind==='trailer'?deckOf(u,cplTopOf(c,i)):[[0,40],[200,40]];let best=null;for(let k=1;k<p.length;k++)if(p[k][1]===p[k-1][1]&&p[k][0]-p[k-1][0]>24&&(!best||p[k][1]<best[1]||(p[k][1]===best[1]&&p[k][0]-p[k-1][0]>best[2])))best=[p[k-1][0],p[k][1],p[k][0]-p[k-1][0]];
@@ -436,7 +520,7 @@ const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const LGT=(()=>{const v=[-0.35,0.5,0.8],m=Math.hypot(...v);return v.map(x=>x/m)})();
 const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
 function scene3(c,A,P){c=effCfg(c);
-  const F=[],Ln=[],G=[],T=[],IM=[],PICS=[];let BIAS=0;const face=(pts,n,col,al,tag,edge,ew)=>F.push({pts,n,col,al:al??1,tag,edge,ew,bias:BIAS});
+  const F=[],Ln=[],G=[],T=[],IM=[],PICS=[],MESHI=[];let BIAS=0;const face=(pts,n,col,al,tag,edge,ew)=>F.push({pts,n,col,al:al??1,tag,edge,ew,bias:BIAS});
   const line=(a,b,col,w=1)=>{const n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])/60));for(let k=0;k<n;k++)Ln.push({a:a.map((v,i)=>v+(b[i]-v)*k/n),b:a.map((v,i)=>v+(b[i]-v)*(k+1)/n),col,w})};
   function box(x0,x1,y0,y1,z0,z1,col,al=1,tag=null,edge=null,ew=1){const seg=al<1?1:Math.max(1,Math.ceil((x1-x0)/40));
     for(let k=0;k<seg;k++){const a=x0+(x1-x0)*k/seg,b=x0+(x1-x0)*(k+1)/seg;
@@ -480,8 +564,9 @@ function scene3(c,A,P){c=effCfg(c);
       [-1,1].forEach(s=>{if(dual){wheel(X,s*(tr-5),z,true,rr);wheel(X,s*(tr-17),z,false,rr)}else wheel(X,s*(steer?42:tr-5),z,true,rr)})})});
   let widest=null,top=0;
   c.loads.forEach(l=>{if(!c.units[l.ui])return;const b=baseOf(c,l),x=A.refs[l.ui]+l.x,sel=ui.sel?.t==='load'&&ui.sel.id===l.id,tag={t:'load',id:l.id},col=l.kind==='acc'?P.acc:P.load,e=sel?P.sel:P.loadE,ew=sel?2.4:1;
-    const pic=picOf(l);if(pic){box(x,x+l.len,-l.wid/2,l.wid/2,b,b+l.ht,col,.1,tag,sel?P.sel:'rgba(120,80,55,.35)',sel?2:1);PICS.push({img:pic,c:[x,x+l.len,-l.wid/2,l.wid/2,b,b+l.ht]})}
-    else if(l.shape==='cyl')cyl([x+l.len/2,0,b+l.ht/2],1,l.len/2,l.wid,col,.55,tag,e,22,l.ht/2,ew);else box(x,x+l.len,-l.wid/2,l.wid/2,b,b+l.ht,col,.55,tag,e,ew);
+    const mh=V3.show.pics!==false&&glx()?meshOf(cmOf(l)):null;if(mh){MESHI.push({k:mh,o:[x,-l.wid/2,b],sz:[l.len,l.wid,l.ht]});box(x,x+l.len,-l.wid/2,l.wid/2,b,b+l.ht,col,.0001,tag,sel?P.sel:null,sel?1.8:1)}
+    else{const pic=picOf(l);if(pic){box(x,x+l.len,-l.wid/2,l.wid/2,b,b+l.ht,col,.1,tag,sel?P.sel:'rgba(120,80,55,.35)',sel?2:1);PICS.push({img:pic,c:[x,x+l.len,-l.wid/2,l.wid/2,b,b+l.ht]})}
+    else if(l.shape==='cyl')cyl([x+l.len/2,0,b+l.ht/2],1,l.len/2,l.wid,col,.55,tag,e,22,l.ht/2,ew);else box(x,x+l.len,-l.wid/2,l.wid/2,b,b+l.ht,col,.55,tag,e,ew);}
     top=Math.max(top,b+l.ht);if(!widest||l.wid>widest.wid)widest={...l,X:x,top:b+l.ht};
     if(V3.show.lbl&&(l.kind==='payload'||sel))T.push({p:[x+l.len/2,0,b+l.ht+8],text:`${l.name} – ${fL(b+l.ht)} overall`,col:b+l.ht>162?P.warn:P.txt,sel})});
   if(widest&&widest.wid>102){const x=widest.X+widest.len,z=widest.top,h=widest.wid/2;line([x,-h,z],[x,h,z],P.warn,1.4);line([x,-51,z],[x,-51,z-10],P.warn,1.2);line([x,51,z],[x,51,z-10],P.warn,1.2);
@@ -489,7 +574,7 @@ function scene3(c,A,P){c=effCfg(c);
   if(V3.show.env){const x0=A.front,x1=A.rear,y=51,Z=162,pts=[[x0,-y,0],[x1,-y,0],[x1,y,0],[x0,y,0],[x0,-y,Z],[x1,-y,Z],[x1,y,Z],[x0,y,Z]];[[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]].forEach(([a,b])=>line(pts[a],pts[b],P.env,1))}
   const bars=A.groups.map(g=>({a:g.ax[0].X-22,b:g.ax[g.ax.length-1].X+22,util:g.k?g.tot/g.permit:0,tot:g.tot,n:g.n}));
   const H=Math.max(170,top+20);
-  return{F,Ln,G,T,IM,PICS,bars,P,center:[(A.front+A.rear)/2,0,H*0.35],bbox:[[A.front-40,-110,0],[A.rear+40,-110,0],[A.front-40,110,0],[A.rear+40,110,0],[A.front-40,-110,H],[A.rear+40,-110,H],[A.front-40,110,H],[A.rear+40,110,H]],ext:[A.front,A.rear]}
+  return{F,Ln,G,T,IM,PICS,MESHI,bars,P,center:[(A.front+A.rear)/2,0,H*0.35],bbox:[[A.front-40,-110,0],[A.rear+40,-110,0],[A.front-40,110,0],[A.rear+40,110,0],[A.front-40,-110,H],[A.rear+40,-110,H],[A.front-40,110,H],[A.rear+40,110,H]],ext:[A.front,A.rear]}
 }
 function inPoly(x,y,q){let ins=false;for(let i=0,j=q.length-1;i<q.length;j=i++){const a=q[i],b=q[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])ins=!ins}return ins}
 function draw3(cv,sc,W,H,dpr){
@@ -514,13 +599,16 @@ function draw3(cv,sc,W,H,dpr){
     g.font='italic 800 19px Manrope,sans-serif';g.fillText(Math.round(pc*100)+'%',0,0);g.font='700 11px Manrope,sans-serif';g.fillText('#'+b.n+' · '+fW(b.tot),0,21);g.restore()});
   // sorted faces and lines
   const items=[];
-  for(const f of sc.F){const nd=dot3(f.n,d);if(f.al>=1&&nd<=1e-6)continue;const q=f.pts.map(pr);let z=0;q.forEach(v=>z+=v[2]);items.push({f,q,z:z/q.length+(f.bias||0),nd})}
+  for(const f of sc.F){const nd=dot3(f.n,d);if(f.al>=1&&!f.two&&nd<=1e-6)continue;const q=f.pts.map(pr);let z=0;q.forEach(v=>z+=v[2]);items.push({f,q,z:z/q.length+(f.bias||0),nd})}
   for(const l of sc.Ln){const a=pr(l.a),b=pr(l.b);items.push({l,a,b,z:(a[2]+b[2])/2+0.5})}
   // commodity pictures are side views; they sit on the outline's side facing the viewer and fill it, picture's left edge (front of the machine) at the front of the load
   for(const pc of sc.PICS||[]){const im=pc.img;if(!im.complete||!im.naturalWidth)continue;const[x0,x1,y0,y1,z0,z1]=pc.c,w=x1-x0,h=z1-z0,xa=x0,yy=side>0?y1:y0;items.push({pic:{img:im,TL:pr([xa,yy,z0+h]),TR:pr([xa+w,yy,z0+h]),BL:pr([xa,yy,z0])},z:pr([(x0+x1)/2,yy,(z0+z1)/2])[2]+1})}
   const logos=[];if(LOGO_IMG.complete&&LOGO_IMG.naturalWidth)for(const L of sc.IM||[]){const y=side*48.6;let TL=pr([L.x0,y,L.z1]),TR=pr([L.x1,y,L.z1]),BL=pr([L.x0,y,L.z0]);if(TR[0]<TL[0]){TL=pr([L.x1,y,L.z1]);TR=pr([L.x0,y,L.z1]);BL=pr([L.x1,y,L.z0])}logos.push({TL,TR,BL})}
+  for(const mm of sc.MESHI||[])items.push({mesh:mm,z:pr([mm.o[0]+mm.sz[0]/2,mm.o[1]+mm.sz[1]/2,mm.o[2]+mm.sz[2]/2])[2]+30});
   items.sort((p,q)=>p.z-q.z);const hits=[],Lm=Math.hypot(.35,.5,.8),LV=[-.35/Lm,side*.5/Lm,.8/Lm];
-  for(const it of items){if(it.pic){const{img,TL,TR,BL}=it.pic,iw=img.naturalWidth,ih=img.naturalHeight;g.save();g.setTransform(dpr*(TR[0]-TL[0])/iw,dpr*(TR[1]-TL[1])/iw,dpr*(BL[0]-TL[0])/ih,dpr*(BL[1]-TL[1])/ih,dpr*TL[0],dpr*TL[1]);g.drawImage(img,0,0,iw,ih);g.restore();continue}
+  const cam={W:cv.width,H:cv.height,t,r,u,d,ox:ox*dpr,oy:oy*dpr,s:s*dpr,dmax:8000,L:LV};
+  for(const it of items){if(it.mesh){if(glDrawMesh(it.mesh.k,it.mesh,cam)){g.save();g.setTransform(1,0,0,1,0,0);g.drawImage(GLX.cv,0,0);g.restore()}continue}
+    if(it.pic){const{img,TL,TR,BL}=it.pic,iw=img.naturalWidth,ih=img.naturalHeight;g.save();g.setTransform(dpr*(TR[0]-TL[0])/iw,dpr*(TR[1]-TL[1])/iw,dpr*(BL[0]-TL[0])/ih,dpr*(BL[1]-TL[1])/ih,dpr*TL[0],dpr*TL[1]);g.drawImage(img,0,0,iw,ih);g.restore();continue}
     if(it.l){g.strokeStyle=it.l.col;g.lineWidth=it.l.w;g.beginPath();g.moveTo(it.a[0],it.a[1]);g.lineTo(it.b[0],it.b[1]);g.stroke();continue}
     const f=it.f,n=it.nd<0?f.n.map(x=>-x):f.n,sh=0.6+0.4*Math.max(0,dot3(n,LV)),[R,Gc,B]=rgb(f.col).map(v=>Math.round(v*sh));path(it.q);
     g.fillStyle=`rgba(${R},${Gc},${B},${f.al})`;g.fill();if(f.al>=1){g.strokeStyle=g.fillStyle;g.lineWidth=.8;g.stroke()}
@@ -703,10 +791,10 @@ function renderInv(){
     <div class="scroll"><table><thead><tr><th>Unit</th><th>Description</th><th>Year · make · model</th><th>Type (drawing)</th><th>Status</th><th>Location</th><th class="r">Tare</th><th>Length · width · deck</th><th>Axles</th><th>Tires</th><th>VIN · plate</th><th>Pony motor</th><th>Sheet tag</th><th class="r">Configs</th><th>Notes</th><th></th></tr></thead><tbody>
     ${S.trailers.filter(m).map(t=>`<tr><td><b>${esc(t.id)}</b>${t.extra?` <span class="small muted">${esc(t.extra)}</span>`:''}</td><td class="small">${esc(t.desc||'')}${t.capTons?` <b>${t.capTons} ton</b>`:''}</td><td class="small">${t.make?esc([t.year,t.make,t.model].filter(Boolean).join(' ')):'<span class="muted">not in trailer list</span>'}</td><td><select data-tf="type" data-id="${esc(t.id)}" data-k="trailers">${DECKS.map(d=>`<option ${d===t.type?'selected':''}>${d}</option>`).join('')}</select></td><td><select data-tf="status" data-id="${esc(t.id)}" data-k="trailers">${STAT.map(s=>`<option ${s===t.status?'selected':''}>${s}</option>`).join('')}</select></td><td><input data-tf="location" data-id="${esc(t.id)}" data-k="trailers" value="${esc(t.location)}" style="min-width:110px"></td><td class="r"><input data-tf="tare" data-ty="w" data-id="${esc(t.id)}" data-k="trailers" value="${wv(t.tare)}" style="width:90px;text-align:right" placeholder="unknown"></td><td class="small">${t.lengthFt?t.lengthFt+' ft':'–'} · ${fL(t.width)} · ${t.deckHt?t.deckHt+'″ deck':'–'}</td><td class="small">${t.cat==='trailer'||!t.cat?esc(invAxles(t))+(t.geoSource?`<br><span class="muted">${t.geoSource.includes('(sibling)')?'copied from '+esc(t.geoSource.replace(' (sibling)','')):'measured on '+esc(t.geoSource)}</span>`:t.units?.[0]?.assumedGeo?'<br><span class="muted">estimated</span>':''):esc((t.csvAxles||'–')+' · '+(t.cat==='jeep'?'jeep dolly':'dolly'))}</td><td class="small">${esc(t.tireSize||'')}</td><td class="small">${esc(t.vin||'')}${t.plate?'<br>'+esc(t.plate+' '+(t.plateState||'')):''}</td><td class="small">${esc(t.pony||'')}</td><td class="small">${esc(t.tag||'')}</td><td class="r">${cfgCount('trailer',t.id)}</td><td><input data-tf="notes" data-id="${esc(t.id)}" data-k="trailers" value="${esc(t.notes)}" style="min-width:140px"></td><td style="white-space:nowrap">${(t.cat||'trailer')==='trailer'?`<button data-newcfg-tl="${esc(t.id)}">Configure</button>`:''} <button class="ghost danger" data-del="trailers" data-id="${esc(t.id)}">Delete</button></td></tr>`).join('')}</tbody></table></div>`}
   else if(tab==='commodities'){const used=id=>S.configs.reduce((t,c)=>t+c.loads.filter(l=>l.cid===id).length,0);
-    h+=`<p class="small muted" style="margin:0">Saved loads. Pick one under Step 3 on the Configure tab and its size, weight and picture fill in. Editing a commodity here doesn't change loads already placed on rigs; use Reset in the load's panel for that.</p>
-    <div class="addrow"><label>Name<input id="ncName" placeholder="Cat 299D3 XE"></label><label>Length (${lU()})<input id="ncL" placeholder="${US()?'12-0':'3.66'}"></label><label>Width<input id="ncW" placeholder="${US()?'7-0':'2.13'}"></label><label>Height<input id="ncH" placeholder="${US()?'7-6':'2.29'}"></label><label>Weight (${wU()})<input id="ncWt" inputmode="numeric"></label><label>Picture (optional)<input type="file" id="ncImg" accept="image/*" style="padding:4px"></label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ncBg" checked>Remove white background</label><button id="ncAdd" class="primary">Add commodity</button></div><div id="ncMsg"></div>
+    h+=`<p class="small muted" style="margin:0">Saved loads. A 3D model (STL from CAD) is simplified in your browser, scaled to the commodity's size and turned so its long side runs along the trailer; use Turn around if the front ends up at the back. Pick one under Step 3 on the Configure tab and its size, weight and picture fill in. Editing a commodity here doesn't change loads already placed on rigs; use Reset in the load's panel for that.</p>
+    <div class="addrow"><label>Name<input id="ncName" placeholder="Cat 299D3 XE"></label><label>Length (${lU()})<input id="ncL" placeholder="${US()?'12-0':'3.66'}"></label><label>Width<input id="ncW" placeholder="${US()?'7-0':'2.13'}"></label><label>Height<input id="ncH" placeholder="${US()?'7-6':'2.29'}"></label><label>Weight (${wU()})<input id="ncWt" inputmode="numeric"></label><label>Picture (optional)<input type="file" id="ncImg" accept="image/*" style="padding:4px"></label><label>3D model, STL (optional)<input type="file" id="ncStl" accept=".stl" style="padding:4px"></label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ncBg" checked>Remove white background</label><button id="ncAdd" class="primary">Add commodity</button></div><div id="ncMsg"></div>
     <div class="scroll"><table><thead><tr><th>Picture</th><th>Name</th><th>Length</th><th>Width</th><th>Height</th><th class="r">Weight</th><th>Used</th><th></th></tr></thead><tbody>
-    ${S.commodities.filter(m=>!q||m.name.toLowerCase().includes(q)).map(m=>`<tr><td>${m.img?`<img src="${esc(m.img)}" alt="" style="height:44px;width:auto;max-width:90px;display:block">`:'<span class="muted small">none</span>'}</td><td><input data-cf="name" data-id="${esc(m.id)}" value="${esc(m.name)}" style="min-width:200px"></td>${['len','wid','ht'].map(k=>`<td><input data-cf="${k}" data-ty="l" data-id="${esc(m.id)}" value="${lv(m[k])}" style="width:80px"></td>`).join('')}<td class="r"><input data-cf="w" data-ty="w" data-id="${esc(m.id)}" value="${wv(m.w)}" style="width:90px;text-align:right" inputmode="numeric"></td><td class="small">${used(m.id)} load${used(m.id)===1?'':'s'}</td><td style="white-space:nowrap"><label style="display:inline-block;margin:0;cursor:pointer"><span class="chip">${m.img?'Replace picture':'Add picture'}</span><input type="file" data-cimg="${esc(m.id)}" accept="image/*" hidden></label> ${m.img?`<button class="ghost" data-cimgdel="${esc(m.id)}">Remove picture</button>`:''}<button class="ghost danger" data-del="commodities" data-id="${esc(m.id)}">Delete</button></td></tr>`).join('')||'<tr><td colspan="8" class="empty">No commodities yet</td></tr>'}</tbody></table></div>`}
+    ${S.commodities.filter(m=>!q||m.name.toLowerCase().includes(q)).map(m=>`<tr><td>${m.img?`<img src="${esc(m.img)}" alt="" style="height:44px;width:auto;max-width:90px;display:block">`:'<span class="muted small">none</span>'}${m.mesh?`<span class="small muted">3D model · ${(m.mesh.nt||m.mesh.f.length/3).toLocaleString()} triangles</span>`:''}</td><td><input data-cf="name" data-id="${esc(m.id)}" value="${esc(m.name)}" style="min-width:200px"></td>${['len','wid','ht'].map(k=>`<td><input data-cf="${k}" data-ty="l" data-id="${esc(m.id)}" value="${lv(m[k])}" style="width:80px"></td>`).join('')}<td class="r"><input data-cf="w" data-ty="w" data-id="${esc(m.id)}" value="${wv(m.w)}" style="width:90px;text-align:right" inputmode="numeric"></td><td class="small">${used(m.id)} load${used(m.id)===1?'':'s'}</td><td style="white-space:nowrap"><label style="display:inline-block;margin:0;cursor:pointer"><span class="chip">${m.img?'Replace picture':'Add picture'}</span><input type="file" data-cimg="${esc(m.id)}" accept="image/*" hidden></label> ${m.img?`<button class="ghost" data-cimgdel="${esc(m.id)}">Remove picture</button>`:''}<label style="display:inline-block;margin:0;cursor:pointer"><span class="chip">${m.mesh?'Replace 3D model':'Add 3D model'}</span><input type="file" data-cstl="${esc(m.id)}" accept=".stl" hidden></label> ${m.mesh?`<button class="ghost" data-cturn="around" data-id="${esc(m.id)}" title="Face the other way">Turn around</button><button class="ghost" data-cturn="over" data-id="${esc(m.id)}" title="Flip upside down">Flip over</button><button class="ghost" data-cmeshdel="${esc(m.id)}">Remove model</button>`:''}<button class="ghost danger" data-del="commodities" data-id="${esc(m.id)}">Delete</button></td></tr>`).join('')||'<tr><td colspan="8" class="empty">No commodities yet</td></tr>'}</tbody></table></div>`}
   else{h+=`<div class="scroll"><table><thead><tr><th>Configuration</th><th>Tractor</th><th>Trailer</th><th class="r">Axles</th><th class="r">Length</th><th class="r">Tare GVW</th><th class="r">Loads</th><th>Status</th><th>Notes</th><th></th></tr></thead><tbody>
     ${S.configs.filter(c=>!q||(c.name+' '+c.notes).toLowerCase().includes(q)).map(c=>{const a=calc(c);return`<tr><td><b>${esc(c.name)}</b>${c.assumed?.length?' <span class="small pm">check</span>':''}</td><td>${esc(c.tractor||'–')}</td><td>${esc(c.trailer||'–')}</td><td class="r">${c.units.reduce((t,u)=>t+u.axles.length,0)}</td><td class="r">${a.err?'–':fL(a.len)}</td><td class="r">${fN(c.units.reduce((t,u)=>t+(u.tare||0),0))}</td><td class="r">${c.loads.length}</td><td class="${a.status||''}">${a.err?'unstable':a.status==='ok'?'Legal':a.status==='pm'?'Permit':'Over'}</td><td class="small">${esc(c.notes)}</td><td style="white-space:nowrap"><button data-open="${esc(c.id)}">Open</button> <button class="ghost danger" data-del="configs" data-id="${esc(c.id)}">Delete</button></td></tr>`}).join('')}</tbody></table></div>`}
   $('#vInv').innerHTML=h;const iq=$('#iq');if(ui._qf){iq.focus();iq.setSelectionRange(iq.value.length,iq.value.length);ui._qf=false}
@@ -756,6 +844,8 @@ app.addEventListener('click',e=>{const t=e.target.closest('button,[data-load],[d
     const nu=k==='jeep'?{kind:'jeep',label:'Jeep',tare:6500,tareCG:200,axles:[{x:180,lim:20000,tires:4,tw:11},{x:240,lim:20000,tires:4,tw:11}],hitch:204,front:-30,rear:280}
       :k==='booster'?{kind:'booster',label:'Booster',tare:6000,tareCG:110,axles:[{x:100,lim:20000,tires:4,tw:11},{x:160,lim:20000,tires:4,tw:11}],hitch:null,front:0,rear:200}
       :defTrailer(null)[0];c.units.push(nu);ui.sel={t:'unit',i:c.units.length-1}});
+  if(d.cturn){const m=S.commodities.find(x=>x.id===d.id);if(!m||!m.mesh)return;flash('Turning the model…');turnMesh(m.mesh,d.cturn).then(r=>commit(()=>{m.mesh=r.mesh;if(m.imgFromMesh||!m.img)m.img=meshSideImage(r.dec)||m.img;flash('Model turned')}));return}
+  if(d.cmeshdel)return commit(()=>{const m=S.commodities.find(x=>x.id===d.cmeshdel);if(m){delete m.mesh;if(m.imgFromMesh){delete m.img;m.imgFromMesh=false}}});
   if(d.cimgdel)return commit(()=>{const m=S.commodities.find(x=>x.id===d.cimgdel);if(m)delete m.img});
   if(d.newcfgTr!=null){ui.pickTr=d.newcfgTr;ui.view='config';return render()}
   if(d.newcfgTl!=null){ui.pickTl=d.newcfgTl;ui.view='config';return render()}
@@ -766,8 +856,9 @@ app.addEventListener('click',e=>{const t=e.target.closest('button,[data-load],[d
     case'ldResetCm':return commit(()=>{const l=c.loads.find(q=>q.id===ui.sel.id),m=cmOf(l);if(m)Object.assign(l,{name:m.name,len:m.len,wid:m.wid,ht:m.ht,w:m.w,shape:m.shape||'box'})});
     case'ncAdd':{const name=$('#ncName').value.trim(),L=pL($('#ncL').value),Wd=pL($('#ncW').value),Ht=pL($('#ncH').value),Wt=pW($('#ncWt').value),f=$('#ncImg').files[0],bg=$('#ncBg').checked,msg=$('#ncMsg');
       if(!name||!L||!Wd||!Ht||!Wt){msg.innerHTML='<div class="warn err">Enter a name, length, width, height and weight.</div>';return}
-      (async()=>{let img=null;if(f){msg.innerHTML='<div class="warn info">Preparing the picture…</div>';try{img=await processImage(f,bg)}catch(e){msg.innerHTML='<div class="warn err">That picture could not be read.</div>';return}}
-        commit(()=>S.commodities.push({id:uid('cm'),name,len:Math.round(L),wid:Math.round(Wd),ht:Math.round(Ht),w:Math.round(Wt),shape:'box',img}))})();return}
+      const sf=$('#ncStl').files[0];(async()=>{let img=null,mesh=null,fromMesh=false;if(f){msg.innerHTML='<div class="warn info">Preparing the picture…</div>';try{img=await processImage(f,bg)}catch(e){msg.innerHTML='<div class="warn err">That picture could not be read.</div>';return}}
+        if(sf){try{const r=await importSTL(sf,{len:L,wid:Wd,ht:Ht},t=>msg.innerHTML=`<div class="warn info">${esc(t)}</div>`);mesh=r.mesh;if(!img){img=meshSideImage(r.dec);fromMesh=true}}catch(e){msg.innerHTML=`<div class="warn err">${esc(e.message||'That model could not be read.')}</div>`;return}}
+        commit(()=>S.commodities.push({id:uid('cm'),name,len:Math.round(L),wid:Math.round(Wd),ht:Math.round(Ht),w:Math.round(Wt),shape:'box',img,mesh,imgFromMesh:fromMesh}))})();return}
     case'dispBtn':$('#dispMenu').hidden=!$('#dispMenu').hidden;return;
     case'v3reset':V3.yaw=-1.0;V3.pitch=0.42;V3.zoom=1;V3.pan=[0,0];return paint3();
     case'zIn':V3.zoom=Math.min(6,V3.zoom*1.25);return paint3();
@@ -805,7 +896,8 @@ app.addEventListener('change',e=>{const t=e.target,d=t.dataset,c=cur();
   if(t.id==='impFile'){const f=t.files[0];if(!f)return;f.text().then(x=>{try{const o=JSON.parse(x);if(!o.configs||!o.tractors||!o.trailers)throw 0;ui._imp=o;$('#impMsg').innerHTML=`<div class="warn">Replace all current data with this backup (${o.tractors.length} tractors, ${o.trailers.length} trailers, ${o.configs.length} configurations)? <button id="impYes" class="primary">Replace</button><button id="impNo">Cancel</button></div>`}catch(err){$('#impMsg').innerHTML='<div class="warn err">That file isn’t a backup from this tool.</div>'}});return}
   if(d.d3){V3.show[d.d3]=t.checked;keep3();return renderLive()}
   if(t.id==='addCm'){const m=S.commodities.find(x=>x.id===t.value);if(m)addLoad('payload',m);return}
-  if(d.cimg){const f=t.files[0],m=S.commodities.find(x=>x.id===d.cimg);if(!f||!m)return;processImage(f,true).then(img=>{if(img)commit(()=>m.img=img)}).catch(()=>flash('That picture could not be read.'));return}
+  if(d.cstl){const f=t.files[0],m=S.commodities.find(x=>x.id===d.cstl);if(!f||!m)return;flash('Reading the 3D model…');importSTL(f,m,txt=>flash(txt)).then(r=>commit(()=>{m.mesh=r.mesh;if(!m.img||m.imgFromMesh){m.img=meshSideImage(r.dec);m.imgFromMesh=true}flash('3D model added')})).catch(e=>flash(e.message||'That model could not be read.'));return}
+  if(d.cimg){const f=t.files[0],m=S.commodities.find(x=>x.id===d.cimg);if(!f||!m)return;processImage(f,true).then(img=>{if(img)commit(()=>{m.img=img;m.imgFromMesh=false})}).catch(()=>flash('That picture could not be read.'));return}
   if(d.cf){const m=S.commodities.find(x=>x.id===d.id);if(!m)return;let v=d.ty==='l'?pL(t.value):d.ty==='w'?pW(t.value):t.value.trim();if(v==null||v===''||(typeof v==='number'&&!(v>0)))return render();return commit(()=>m[d.cf]=typeof v==='number'?Math.round(v):v)}
   if(t.id==='selTr'){ui.pickTr=t.value;return}if(t.id==='selTl'){ui.pickTl=t.value;return}
   if(t.id==='cfgName')return commit(()=>c.name=t.value.trim()||c.name);
