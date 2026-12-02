@@ -2014,7 +2014,12 @@ app.addEventListener('click',e=>{const t=e.target.closest('button,[data-load],[d
     case'ldDel':return commit(()=>{c.loads=c.loads.filter(l=>l.id!==ui.sel.id);ui.sel=null});
     case'ldDup':return commit(()=>{const l=clone(c.loads.find(q=>q.id===ui.sel.id));l.id=uid('l');l.name+=' copy';l.x+=l.len+12;c.loads.push(l);ui.sel={t:'load',id:l.id}});
     case'axAdd':return commit(()=>{const u=c.units[ui.sel.i],last=u.axles[u.axles.length-1];u.axles.push({...clone(last),x:last.x+54,lift:false})});
-    case'unDel':return commit(()=>{const i=ui.sel.i;c.units.splice(i);c.units[i-1].hitch=c.units[i-1].kind==='tractor'?c.units[i-1].hitch:null;c.loads=c.loads.filter(l=>l.ui<i);ui.sel=null});
+    case'unDel':{const i=ui.sel.i,gone=[KINDN[c.units[i].kind]];return commit(()=>{c.units.splice(i,1);let cut=null;
+      /* a booster can only hinge behind a trailer: drop any that would end up behind something else */
+      if(c.units[i]?.kind==='booster'&&c.units[i-1]?.kind!=='trailer'){cut=i;gone.push(...c.units.slice(i).map(u=>KINDN[u.kind]));c.units.splice(i)}
+      const p=c.units[i-1];if(p&&!c.units[i]&&p.kind!=='tractor')p.hitch=null;
+      c.loads=c.loads.filter(l=>l.ui!==i&&(cut==null||l.ui<i)).map(l=>l.ui>i?{...l,ui:l.ui-1}:l);ui.sel=null;
+      const nx=c.units[i];flash(nx?`Removed the ${gone[0].toLowerCase()}; the ${KINDN[nx.kind].toLowerCase()} now couples to the ${KINDN[p.kind].toLowerCase()}`:`Removed ${gone.map(g=>g.toLowerCase()).join(' and ')}`)})}
     case'cfgDel':if(t.dataset.arm!=='1'){t.dataset.arm='1';t.textContent='Confirm delete';return}return commit(()=>{S.configs=S.configs.filter(x=>x.id!==c.id);ui.cfg=S.configs[0]?.id||null});
     case'mpSet':return ui._here&&commit(()=>{const l=c.loads.find(q=>q.id===ui._mpId);l.w=Math.floor(ui._here.w/10)*10});
     case'mpMove':return ui._best&&commit(()=>{const l=c.loads.find(q=>q.id===ui._mpId);l.x=ui._best.x});
