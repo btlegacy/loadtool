@@ -119,6 +119,24 @@ td.pm{background:color-mix(in srgb,var(--y) 25%,transparent)}
 .lifted{fill:none;stroke:var(--ink);stroke-width:1.5;stroke-dasharray:3 2}
 @media(max-width:1180px){.grid{grid-template-columns:240px minmax(0,1fr)}.props{grid-column:1/-1;border-left:0;border-top:1px solid var(--line)}}
 .top{}@media(max-width:600px){.top{position:static}.fighint{display:none}.ovz{bottom:12px}}@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.rail{border-right:0;border-bottom:1px solid var(--line)}.namerow input{font-size:18px}.row3{grid-template-columns:1fr 1fr}}
+/* permits */
+.proute-f{display:grid;grid-template-columns:minmax(180px,1fr) auto minmax(180px,1fr) minmax(180px,1fr);gap:10px;align-items:end}
+.proute-f #pSwap{font-size:18px;padding:4px 10px}
+@media(max-width:900px){.proute-f{grid-template-columns:1fr}}
+.pgrid{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(220px,1fr);gap:14px}@media(max-width:900px){.pgrid{grid-template-columns:1fr}}
+.pmap{width:100%;height:auto;display:block}
+.pmap .pnet{stroke:var(--line);stroke-width:1.3}
+.pmap .proute{fill:none;stroke:var(--sel);stroke-width:4.5;stroke-linejoin:round;stroke-linecap:round;opacity:.9}
+.pst rect{fill:var(--bg);stroke:var(--line)}.pst text{font:700 11px Manrope,sans-serif;text-anchor:middle;fill:var(--mute)}
+.pst.ok rect{fill:light-dark(#e3f1e6,#1d3324);stroke:#2f7d43}.pst.ok text{fill:light-dark(#1f5a2e,#9fd6ad)}
+.pst.pm rect{fill:var(--y);stroke:#b08900}.pst.pm text{fill:#101418}
+.pst.sup rect{fill:var(--red);stroke:var(--red)}.pst.sup text{fill:#fff}
+.ppin circle{fill:var(--ink);stroke:var(--bg);stroke-width:2}.ppin text{font:800 11px Manrope,sans-serif;fill:var(--bg);text-anchor:middle}
+.plegend{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:6px}.plegend .pst{display:flex;gap:5px;align-items:center}.plegend i{display:inline-block;width:14px;height:10px;border-radius:3px;border:1px solid}
+.plegend .pst.ok i{background:light-dark(#e3f1e6,#1d3324);border-color:#2f7d43}.plegend .pst.pm i{background:var(--y);border-color:#b08900}.plegend .pst.sup i{background:var(--red);border-color:var(--red)}
+.ptbl td.wrap{white-space:normal;min-width:170px;max-width:320px}.ptbl td{vertical-align:top}
+.ptbl tr.p-sup td:first-child{box-shadow:inset 4px 0 0 var(--red)}.ptbl tr.p-pm td:first-child{box-shadow:inset 4px 0 0 var(--y)}
+code{font-size:12px;background:var(--panel);padding:1px 4px;border-radius:4px}
 @media(prefers-reduced-motion:no-preference){.key b{transition:color .2s}}
 </style>
 </head>
@@ -126,7 +144,7 @@ td.pm{background:color-mix(in srgb,var(--y) 25%,transparent)}
 <template id="shell">
 <header class="top">
   <div class="brand"><i></i>Heavy Haul Configurator</div>
-  <nav class="tabs" aria-label="Views"><button data-view="config">Configure</button><button data-view="inv">Inventory</button></nav>
+  <nav class="tabs" aria-label="Views"><button data-view="config">Configure</button><button data-view="inv">Inventory</button><button data-view="permits">Permits</button></nav>
   <div class="seg" aria-label="Units"><button data-u="US">ft · lb</button><button data-u="metric">m · kg</button></div>
   <span id="saveMsg"></span><button id="saveBtn" class="primary">Save</button>
 </header>
@@ -166,6 +184,7 @@ td.pm{background:color-mix(in srgb,var(--y) 25%,transparent)}
   <aside class="props" id="props"></aside>
 </div>
 <div id="vInv" class="inv" hidden></div>
+<div id="vPermits" class="inv" hidden></div>
 </template>
 <div id="app"><p style="padding:24px;font:15px Manrope,sans-serif;color:#5b6670">Loading the configurator…</p></div>
 <script type="application/json" id="state">{}</script>
@@ -184,7 +203,7 @@ let ui={view:'config',cfg:null,sel:null,vw:'3d',dims:true,mode:'permit',inv:'tra
 try{Object.assign(ui,JSON.parse(localStorage.getItem('hhc-ui')||'{}'))}catch(e){}
 const isStretch=t=>/stretch/i.test(t?.type||'')||/stretch/i.test(t?.desc||'');
 const skey=t=>(t.make||'UNIT')+'|'+String(t.model||t.id).replace(/\s+/g,'').toUpperCase();
-function migrate(){S.commodities=S.commodities||[];S.stretchModels=S.stretchModels||{};S.trailers.forEach(t=>{if(isStretch(t)){t.stretchKey=t.stretchKey||skey(t);if(!S.stretchModels[t.stretchKey])S.stretchModels[t.stretchKey]={label:[t.make,t.model].filter(Boolean).join(' ')||t.id,max:0,step:24,src:'Not set: enter the maximum extension.'}}});S.trailers.forEach(t=>{t.type=normType(t.type);(t.units||[]).forEach(u=>{if(u.deckType)u.deckType=normType(u.deckType)})});S.configs.forEach(c=>c.units.forEach(u=>{if(u.kind==='trailer')u.deckType=normType(u.deckType)}))}
+function migrate(){S.commodities=S.commodities||[];S.permitRules=S.permitRules||{};S.permitSet=S.permitSet||{escortRate:2.25,defFee:50};S.stretchModels=S.stretchModels||{};S.trailers.forEach(t=>{if(isStretch(t)){t.stretchKey=t.stretchKey||skey(t);if(!S.stretchModels[t.stretchKey])S.stretchModels[t.stretchKey]={label:[t.make,t.model].filter(Boolean).join(' ')||t.id,max:0,step:24,src:'Not set: enter the maximum extension.'}}});S.trailers.forEach(t=>{t.type=normType(t.type);(t.units||[]).forEach(u=>{if(u.deckType)u.deckType=normType(u.deckType)})});S.configs.forEach(c=>c.units.forEach(u=>{if(u.kind==='trailer')u.deckType=normType(u.deckType)}))}
 migrate();
 if(!S.configs.find(c=>c.id===ui.cfg))ui.cfg=S.configs[0]?.id||null;
 let dirty=false,undo=[],ART=null,DL=null,saving=false;
@@ -225,22 +244,22 @@ function profile(u,cplTop){
   const d=u.deck||{},t=normType(u.deckType),F=u.front??-36,R=u.rear??500,xs=u.axles.map(a=>a.x).sort((a,b)=>a-b);
   const A1=xs.length?xs[0]:R-80;let k=0;while(k+1<xs.length&&xs[k+1]-xs[k]<=108)k++;const flips=xs.slice(k+1);
   const td=Math.max(30,...u.axles.map(a=>a.td||40)),hi=d.hi??(cplTop+12),rd=d.rd??Math.max(34,Math.round(td+3));
-  const parts=[],lines=[],legs=[],B=(b,col,y)=>parts.push({b,col,y});let deck;
+  const parts=[],lines=[],legs=[],B=(b,col,y)=>parts.push({b,col,y});let deck,well=null;
   if(t==='Flatbed'||t==='Stretch flatbed'){const T=d.hi??Math.max(cplTop+10,Math.round(td+16));
     B([[F+4,T-6,T-10],[40,T-6,T-24],[A1-64,T-6,T-24],[A1-28,T-6,T-12],[R-4,T-6,T-12]],'beam','c');
     B([[F,T-6,cplTop],[60,T-6,cplTop]],'dk','n');B([[F,T,T-6],[R,T,T-6]],'deck','w');
     if(t==='Stretch flatbed'){const[a,b]=u._ext?[u._split,u._split+u._ext]:[(40+A1-64)/2-70,(40+A1-64)/2+70];B([[a,T,T-6],[b,T,T-6]],'tele','w');lines.push({x:a,z0:T-24,z1:T,y:'w'},{x:b,z0:T-24,z1:T,y:'w'})}
-    legs.push({x:110,top:T-10});deck=[[F,T],[R,T]]}
+    legs.push({x:110,top:T-10});deck=[[F,T],[R,T]];well={a:F,b:R,name:'Deck'}}
   else if(t==='Stepdeck'){const nk=d.neck??120,lo=d.lo??40;
     B([[F+4,hi-6,hi-12],[nk-12,hi-6,lo-18],[nk+8,lo-6,lo-18],[A1-48,lo-6,lo-18],[A1-26,lo-6,lo-10],[R-4,lo-6,lo-10]],'beam','c');
     B([[F,hi-6,cplTop],[nk-30,hi-6,cplTop]],'dk','n');B([[F,hi,hi-6],[nk,hi,hi-6],[nk+8,lo,lo-6],[R,lo,lo-6]],'deck','w');
-    legs.push({x:nk-36,top:hi-12});deck=[[F,hi],[nk,hi],[nk+8,lo],[R,lo]]}
-  else if(t==='Double drop'){const nk=d.neck??120,lo=d.lo??22;let we=Math.min(A1-56,R-70);if(we<nk+80)we=nk+80;
+    legs.push({x:nk-36,top:hi-12});deck=[[F,hi],[nk,hi],[nk+8,lo],[R,lo]];well={a:nk+8,b:R,name:'Lower deck'}}
+  else if(t==='Double drop'){const nk=d.neck??120,lo=d.lo??22;let we=Math.min(A1-56,R-70);if(we<nk+80)we=nk+80;if(d.well>0)we=Math.min(R-40,nk+18+d.well+(u._ext||0));well={a:nk+18,b:we,name:'Well'};
     B([[F,hi-6,cplTop],[nk-30,hi-6,cplTop]],'dk','n');
     B([[F,hi,hi-6],[nk,hi,hi-10],[nk+18,lo,lo-16],[we,lo,lo-16],[we+18,rd,rd-8],[R,rd,rd-8]],'deck','w');
     B([[nk+18,lo+3,lo-16],[we,lo+3,lo-16]],'rail','r');legs.push({x:nk-36,top:hi-6});
     deck=[[F,hi],[nk,hi],[nk+18,lo],[we,lo],[we+18,rd],[R,rd]]}
-  else{const J=d.neck??110,lo=d.lo??(t==='Lowboy'?24:22),big=t==='Lowboy'||t==='Beam',NT=hi+(big?10:6),wt=big?20:14;let we=Math.min(A1-56,R-70);if(we<J+80)we=J+80;
+  else{const J=d.neck??110,lo=d.lo??(t==='Lowboy'?24:22),big=t==='Lowboy'||t==='Beam',NT=hi+(big?10:6),wt=big?20:14;let we=Math.min(A1-56,R-70);if(we<J+80)we=J+80;if(d.well>0)we=Math.min(R-40,J+d.well+(u._ext||0));well={a:J,b:we,name:'Well'};
     B([[F,NT,cplTop],[36,NT,cplTop],[60,NT-4,cplTop-6],[86,lo+34,lo+8],[J,lo+14,lo-2]],'deck','n');
     B([[6,NT-7,NT-13],[J-36,lo+24,lo+18]],'dk','cyl');
     B([[J,lo,lo-wt],[we,lo,lo-wt],[we+18,rd,rd-8],[R,rd,rd-8]],'deck','w');lines.push({x:J,z0:lo-wt,z1:lo+14,y:'w'});
@@ -250,13 +269,18 @@ function profile(u,cplTop){
     if(t==='Beam'){B([[J+6,lo+16,lo-wt],[J+30,lo+30,lo-wt],[we-24,lo+30,lo-wt],[we,lo+16,lo-wt]],'rail','r');for(let x=J+54;x<we-30;x+=48)lines.push({x,z0:lo-wt,z1:lo+30,y:'r'})}
     deck=[[F,NT],[36,NT],[J-2,lo+14],[J,lo],[we,lo],[we+18,rd],[R,rd]]}
   flips.forEach(fx=>{const a=Math.min(R-30,fx-60);B([[a,rd-2,rd-10],[fx+16,td/2+8,td/2]],'dk','c')});
-  return{deck,parts,lines,legs,t};
+  if(well)well.len=well.b-well.a;
+  return{deck,parts,lines,legs,t,well};
 }
 function deckOf(u,cplTop){return profile(u,cplTop).deck}
 function stretchOf(c,i){const u=c.units[i];if(!u||u.kind!=='trailer')return null;const t=S.trailers.find(x=>x.id===c.trailer);if(t&&isStretch(t)&&i===mainIdx(c)){const m=S.stretchModels?.[t.stretchKey];return m?{...m,key:t.stretchKey}:null}return null}
-function effUnit(c,u,i){if(u.kind!=='trailer'||!u.ext)return u;const st=stretchOf(c,i),ext=Math.max(0,Math.min(u.ext,st?st.max:0));if(!ext)return u;
+function effUnit(c,u,i){if(u.kind!=='trailer'||!u.ext||u._ext!=null)return u;const st=stretchOf(c,i),ext=Math.max(0,Math.min(u.ext,st?st.max:0));if(!ext)return u;
   const xs=u.axles.map(a=>a.x).sort((a,b)=>a-b),A1=xs.length?xs[0]:(u.rear||500)-80,split=normType(u.deckType).includes('flatbed')?A1-120:A1-80;
   return{...u,axles:u.axles.map(a=>a.x>split?{...a,x:a.x+ext}:a),rear:(u.rear??500)+ext,hitch:u.hitch!=null&&u.hitch>split?u.hitch+ext:u.hitch,tareCG:(u.tareCG||0)+Math.round(ext*0.45),_ext:ext,_split:split}}
+function wellOf(c,i){if(!c||c.units[i]?.kind!=='trailer')return null;return profile(c.units[i],cplTopOf(c,i)).well}
+function wellInfo(c,i=mainIdx(c)){if(!c||c.units[i]?.kind!=='trailer')return null;const w=wellOf(effCfg(c),i);if(!w)return null;const st=stretchOf(c,i);let closed=null,open=null;
+  if(st&&st.max){const at=ext=>{const cc={...c,units:c.units.map((u,j)=>j===i?{...u,ext}:u)};return wellOf(effCfg(cc),i).len};closed=at(0);open=at(st.max)}
+  return{...w,closed,open}}
 function effCfg(c){if(!c||!c.units.some(u=>u.ext))return c;return{...c,units:c.units.map((u,i)=>effUnit(c,u,i))}}
 const cplTopOf=(c,i)=>i>0&&c.units[i-1].kind==='jeep'?64:50;
 function topAt(p,x){if(x<=p[0][0])return p[0][1];for(let i=1;i<p.length;i++)if(x<=p[i][0]){const[a,b]=[p[i-1],p[i]];return b[0]===a[0]?Math.max(a[1],b[1]):a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])}return p[p.length-1][1]}
@@ -448,7 +472,7 @@ function addLoad(kind,cm){const c=cur();if(!c)return;const i=kind==='acc'?0:main
 /* ---------- drawing ---------- */
 function drawSide(c,A,W,opt={}){c=effCfg(c);
   const pad=18,topIn=Math.max(160,A.ht+10),x0=Math.min(A.front,0)-24,x1=A.rear+24,s=Math.min((W-2*pad)/(x1-x0),2.2);
-  const above=opt.dims?44:14,below=opt.dims?118:78,gy=above+topIn*s,H=gy+below;
+  const above=opt.dims?64:14,below=opt.dims?118:78,gy=above+topIn*s,H=gy+below;
   const X=x=>((x-x0)*s+pad).toFixed(1),Y=y=>(gy-y*s).toFixed(1),P=(x,y)=>X(x)+','+Y(y);
   const poly=(pts,cls,ex='')=>`<polygon class="${cls}" points="${pts.map(p=>P(p[0],p[1])).join(' ')}" ${ex}/>`;
   const rect=(a,b,y0,y1,cls)=>poly([[a,y0],[b,y0],[b,y1],[a,y1]],cls);
@@ -490,7 +514,8 @@ function drawSide(c,A,W,opt={}){c=effCfg(c);
   if(opt.dims){const ys=yb+62;o+=`<text class="txs" x="${pad}" y="${ys-12}">Inter-axle spacing (total ${fL(A.axles[A.axles.length-1].X-A.axles[0].X)})</text><line class="dim" x1="${X(A.axles[0].X)}" x2="${X(A.axles[A.axles.length-1].X)}" y1="${ys}" y2="${ys}"/>`;
     A.axles.forEach((q,k)=>{o+=`<line class="dim" x1="${X(q.X)}" x2="${X(q.X)}" y1="${ys-4}" y2="${ys+4}"/>`;if(k){const p=A.axles[k-1],m=(p.X+q.X)/2,sp=q.X-p.X;if(sp*s>22||k%2)o+=`<text class="txs" text-anchor="middle" x="${X(m)}" y="${ys+16}">${fL(sp,1)}</text>`}});
     const yt=16;o+=`<path class="dim" d="M${X(A.front)},${yt+6} v-8 M${X(A.front)},${yt+2} H${X(A.rear)} M${X(A.rear)},${yt+6} v-8"/><text class="tx" text-anchor="middle" x="${X((A.front+A.rear)/2)}" y="${yt-3}">${fL(A.len)} overall</text>`;
-    const sl=ui.sel?.t==='load'&&c.loads.find(l=>l.id===ui.sel.id);if(sl&&c.units[sl.ui]){const r=A.refs[sl.ui],yy=yt+26;o+=`<path class="dim" d="M${X(r)},${yy-5} v10 M${X(r)},${yy} H${X(r+sl.x)} M${X(r+sl.x)},${yy-5} v10"/><text class="txs" text-anchor="middle" x="${X(r+sl.x/2)}" y="${yy-5}">${fL(sl.x)} from ${sl.ui?'kingpin':'steer'}</text>`}}
+    c.units.forEach((u,i)=>{const w=u.kind==='trailer'&&profile(u,cplTopOf(c,i)).well;if(!w)return;const a=A.refs[i]+w.a,b=A.refs[i]+w.b,yy=yt+24;o+=`<path class="dim" d="M${X(a)},${yy-5} v10 M${X(a)},${yy} H${X(b)} M${X(b)},${yy-5} v10"/><text class="txb" text-anchor="middle" x="${X((a+b)/2)}" y="${yy-5}">${w.name} ${fL(w.len)}</text>`});
+    const sl=ui.sel?.t==='load'&&c.loads.find(l=>l.id===ui.sel.id);if(sl&&c.units[sl.ui]){const r=A.refs[sl.ui],yy=yt+46;o+=`<path class="dim" d="M${X(r)},${yy-5} v10 M${X(r)},${yy} H${X(r+sl.x)} M${X(r+sl.x)},${yy-5} v10"/><text class="txs" text-anchor="middle" x="${X(r+sl.x/2)}" y="${yy-5}">${fL(sl.x)} from ${sl.ui?'kingpin':'steer'}</text>`}}
   return{svg:o,H,W,s,x0,pad};
 }
 function drawTop(c,A,W){c=effCfg(c);
@@ -647,8 +672,9 @@ let A=null,drawn=null;
 function render(){
   D.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===ui.view));
   D.querySelectorAll('[data-u]').forEach(b=>b.classList.toggle('on',(b.dataset.u==='US')===US()));
-  $('#vConfig').hidden=ui.view!=='config';$('#vInv').hidden=ui.view!=='inv';paintSave();keepUI();
+  $('#vConfig').hidden=ui.view!=='config';$('#vInv').hidden=ui.view!=='inv';$('#vPermits').hidden=ui.view!=='permits';paintSave();keepUI();
   if(ui.view==='inv')return renderInv();
+  if(ui.view==='permits')return renderPermits();
   renderRail();const c=cur();
   if(!c){$('.work').querySelectorAll('.card,.keys,.figwrap,.namerow').forEach(e=>e.style.display='none');$('#warns').innerHTML='<div class="empty">No configuration open. Pick a tractor and trailer on the left and build one.</div>';$('#props').innerHTML='';return}
   $('.work').querySelectorAll('.card,.keys,.figwrap,.namerow').forEach(e=>e.style.display='');
@@ -658,9 +684,10 @@ function render(){
   $('#cfgSub').textContent=`${c.units.map(u=>KINDN[u.kind]+(u.kind==='tractor'||u.kind==='trailer'?' '+u.label:'')).join(' → ')} · ${c.units.reduce((t,u)=>t+u.axles.length,0)} axles${trI?.make?' · '+[trI.year,trI.make,trI.model].join(' '):''}${tlI?.desc?' · '+[tlI.year,tlI.make,tlI.model].filter(Boolean).join(' ')+' '+tlI.desc:''}`;
   renderStretch();renderLive();renderProps();
 }
+function wellTxt(c){const w=wellInfo(c);return w?` · ${w.name.toLowerCase()} ${fL(w.len)}`:''}
 function renderStretch(){const c=cur(),el=$('#stretchRow');if(!c){el.innerHTML='';return}const i=mainIdx(c),st=stretchOf(c,i);if(!st){el.innerHTML='';return}const u=c.units[i],ext=Math.min(u.ext||0,st.max),L=(u.rear??0)-(u.front??0);
   if(!st.max){el.innerHTML=`<div class="stretch"><span><b>Stretch</b> · no maximum set for ${esc(st.label)}. Set it in Inventory → Trailers → Stretch limits.</span></div>`;return}
-  el.innerHTML=`<div class="stretch"><span class="small muted">Stretch</span><input type="range" id="extR" min="0" max="${st.max}" step="1" value="${ext}" aria-label="Stretch"><b id="extV">+${fL(ext)}</b><span class="small muted" id="extL">of ${fL(st.max)} max · trailer ${fL(L)} closed → ${fL(L+ext)}</span></div>`}
+  el.innerHTML=`<div class="stretch"><span class="small muted">Stretch</span><input type="range" id="extR" min="0" max="${st.max}" step="1" value="${ext}" aria-label="Stretch"><b id="extV">+${fL(ext)}</b><span class="small muted" id="extL">of ${fL(st.max)} max · trailer ${fL(L)} closed → ${fL(L+ext)}${wellTxt(c)}</span></div>`}
 function renderLive(){
   const c=cur();if(!c)return;A=calc(c);
   let w='';if(c.borrowed?.length)w+=`<div class="warn info"><span><b>Dimensions taken from another rig:</b> ${esc(c.borrowed.join('; '))}.</span></div>`;
@@ -678,6 +705,7 @@ function renderLive(){
   $('#keys').innerHTML=`<div class="key slab"><small>Gross weight</small><b>${fW(A.gross)}</b><em>${A.gross>S.settings.legal.gross?'over 80,000 lb legal':'within 80,000 lb'}</em></div>
   <div class="key"><small>Status</small><b class="wrap ${st[0]}">${st[1]}</b><em class="muted">${A.brBad.length?A.brBad.length+' bridge formula hits':'bridge formula OK'}</em></div>
   <div class="key"><small>Overall length</small><b>${fL(A.len)}</b></div>
+  ${(()=>{const w=wellInfo(c);return w?`<div class="key"><small>${w.name} length</small><b>${fL(w.len)}</b><em class="muted">${w.open!=null?(w.len>w.closed+0.5?'closed '+fL(w.closed)+' · ':'')+'stretches to '+fL(w.open):'&nbsp;'}</em></div>`:''})()}
   <div class="key"><small>Overall width</small><b class="${A.wid>102?'pm':''}">${fL(A.wid)}</b></div>
   <div class="key"><small>Highest point of load</small><b class="${A.ht>162?'pm':''}">${c.loads.length?fL(A.ht):'–'}</b><em class="muted">${A.ht>162?'over 13′ 6″':''}</em></div>
   <div class="key"><small>C.G. from steer axle</small><b>${fL(A.cgX)}</b><em class="muted">${fL(A.cgZ)} high (estimated)</em></div>
@@ -762,7 +790,7 @@ function renderProps(){
     ${nx?`<label>${u.kind==='trailer'?'Booster hinge':'Fifth wheel'} from ${from}<input data-uf="hitch" data-ty="l" value="${lv(u.hitch)}"></label>`:''}
     <div class="row2"><label>Front from ${from}<input data-uf="front" data-ty="l" value="${lv(u.front)}"></label><label>Rear from ${from}<input data-uf="rear" data-ty="l" value="${lv(u.rear)}"></label></div>
     ${u.kind==='trailer'?`<div class="row2"><label>Deck type<select data-uf="deckType">${DECKS.map(d=>`<option ${d===u.deckType?'selected':''}>${d}</option>`).join('')}</select></label><label>Width<input data-uf="width" data-ty="l" value="${lv(u.width||102)}"></label></div>
-    ${(()=>{const t=normType(u.deckType),pf=profile(u,cplTopOf(c,i)),det=DETACH.includes(t),fl=t.includes('Flatbed'),dv=(k,def)=>lv(u.deck?.[k]??def);return`<div class="row2"><label>${fl?'Deck height':t==='Stepdeck'?'Upper deck length':det?'Kingpin to deck joint':'Neck length'}<input data-df="${fl?'hi':'neck'}" data-ty="l" value="${fl?lv(pf.deck[0][1]):dv('neck',det?110:120)}"></label>${fl?'':`<label>${t==='Stepdeck'?'Upper deck height':'Neck height'}<input data-df="hi" data-ty="l" value="${dv('hi',cplTopOf(c,i)+12)}"></label>`}</div>${fl?'':`<div class="row2"><label>${t==='Stepdeck'?'Lower deck height':'Well height'}<input data-df="lo" data-ty="l" value="${dv('lo',t==='Stepdeck'?40:t==='Lowboy'?24:22)}"></label>${t==='Stepdeck'?'':`<label>Rear deck height<input data-df="rd" data-ty="l" value="${lv(pf.deck[pf.deck.length-1][1])}"></label>`}</div>`}`})()}`:''}
+    ${(()=>{const t=normType(u.deckType),pf=profile(u,cplTopOf(c,i)),det=DETACH.includes(t),fl=t.includes('Flatbed'),dv=(k,def)=>lv(u.deck?.[k]??def);return`<div class="row2"><label>${fl?'Deck height':t==='Stepdeck'?'Upper deck length':det?'Kingpin to deck joint':'Neck length'}<input data-df="${fl?'hi':'neck'}" data-ty="l" value="${fl?lv(pf.deck[0][1]):dv('neck',det?110:120)}"></label>${fl?'':`<label>${t==='Stepdeck'?'Upper deck height':'Neck height'}<input data-df="hi" data-ty="l" value="${dv('hi',cplTopOf(c,i)+12)}"></label>`}</div>${fl?'':`<div class="row2"><label>${t==='Stepdeck'?'Lower deck height':'Well height'}<input data-df="lo" data-ty="l" value="${dv('lo',t==='Stepdeck'?40:t==='Lowboy'?24:22)}"></label>${t==='Stepdeck'?'':`<label>Rear deck height<input data-df="rd" data-ty="l" value="${lv(pf.deck[pf.deck.length-1][1])}"></label>`}</div>`}${(()=>{const w=pf.well;if(!w)return'';const wi=wellInfo(c,i),grow=wi&&wi.open!=null;const note=grow?`<span class="small muted">closed; ${fL(wi.open)} fully stretched</span>`:'';return w.name==='Well'?`<div class="row2"><label>Well length${grow?' (closed)':''}<input data-df="well" data-ty="l" value="${lv(w.len)}"></label><div style="align-self:end">${note}</div></div>`:`<p class="small" style="margin:6px 0 0">${w.name} length <b>${fL(w.len)}</b>${grow?' '+note:''}</p>`})()}`})()}`:''}
     <h3>Axles</h3><div class="scroll"><table class="axt"><thead><tr><th>#</th><th>From ${from}</th><th>Rating</th><th>Tires</th><th>Tire in</th><th>Lift</th><th></th></tr></thead><tbody>
     ${u.axles.map((a,ai)=>`<tr><td>${A?.axles?.find(o=>o.ui===i&&o.ai===ai)?.n??''}</td><td><input data-af="x" data-ai="${ai}" data-ty="l" value="${lv(a.x)}" style="width:62px"></td><td><input data-af="lim" data-ai="${ai}" data-ty="w" value="${wv(a.lim)}" style="width:64px"></td><td><select data-af="tires" data-ai="${ai}" style="width:46px;min-height:30px;padding:2px">${[2,4,8].map(n=>`<option ${n===(a.tires||4)?'selected':''}>${n}</option>`).join('')}</select></td><td><input data-af="tw" data-ai="${ai}" data-ty="n" value="${a.tw||11}" style="width:40px"></td><td><input type="checkbox" data-af="lift" data-ai="${ai}" ${a.lift?'checked':''} aria-label="Lifted"></td><td>${u.axles.length>1?`<button class="ghost danger" data-axdel="${ai}" aria-label="Remove axle" style="min-height:28px;padding:0 6px">×</button>`:''}</td></tr>`).join('')}</tbody></table></div>
     <div class="btns"><button id="axAdd">+ Axle</button>${i>0?`<button id="unDel" class="danger">Remove unit</button>`:''}</div>
@@ -780,21 +808,24 @@ function sheetRows(c){c=effCfg(c);const s=c.sheet,A2=analyze(c),ax=A2.axles,mi=m
 /* ---------- inventory ---------- */
 function cfgCount(k,id){return S.configs.filter(c=>c[k]===id).length}
 function invAxles(t){if(!t.units)return'–';return t.units.map(u=>KINDN[u.kind]+' '+u.axles.length).join(' · ')}
+function invWell(t){const k=(t.units||[]).findIndex(u=>u.kind==='trailer');if(k<0)return'';const u=t.units[k],w=profile(u,k>0&&t.units[k-1].kind==='jeep'?64:50).well;if(!w)return'';
+  const m=isStretch(t)&&S.stretchModels?.[t.stretchKey]?.max;return`<br>${w.name.toLowerCase()} <b>${fL(w.len)}</b>${m?` → ${fL(w.len+m)} stretched`:''}`}
 function renderInv(){
   const q=(ui.q||'').toLowerCase(),tab=ui.inv,cnt=k=>STAT.map(s=>`<span class="chip"><b>${S[k].filter(t=>t.status===s).length}</b>${s}</span>`).join('');
   const m=t=>!q||JSON.stringify([t.id,t.location,t.notes,t.type,t.status,t.desc,t.make,t.model,t.year,t.vin,t.plate,t.engine,t.tag]).toLowerCase().includes(q);
-  let h=`<div class="toolbar"><div class="seg">${[['tractors','Tractors'],['trailers','Trailers'],['commodities','Commodities'],['configs','Configurations']].map(([k,n])=>`<button data-inv="${k}" class="${tab===k?'on':''}">${n} <span class="muted">${S[k].length}</span></button>`).join('')}</div><input id="iq" placeholder="Search unit, location, notes" value="${esc(ui.q||'')}" style="max-width:280px"><span class="sp"></span><button id="csvBtn">Export CSV</button><button id="bakBtn">Backup file</button><button id="impBtn" type="button">Restore backup</button><input type="file" id="impFile" accept=".json" hidden></div><div id="impMsg"></div>`;
+  let h=`<div class="toolbar"><div class="seg">${[['tractors','Tractors'],['trailers','Trailers'],['commodities','Commodities'],['configs','Configurations'],['prules','Permit rules']].map(([k,n])=>`<button data-inv="${k}" class="${tab===k?'on':''}">${n} <span class="muted">${k==='prules'?Object.keys(PRULES).length:S[k].length}</span></button>`).join('')}</div><input id="iq" placeholder="Search unit, location, notes" value="${esc(ui.q||'')}" style="max-width:280px"><span class="sp"></span><button id="csvBtn">Export CSV</button><button id="bakBtn">Backup file</button><button id="impBtn" type="button">Restore backup</button><input type="file" id="impFile" accept=".json" hidden></div><div id="impMsg"></div>`;
   if(tab==='tractors'){h+=`<div class="chips">${cnt('tractors')}</div><div class="addrow"><label>New tractor unit #<input id="ntId" placeholder="T912"></label><label>Tare (${wU()})<input id="ntTare" inputmode="numeric" placeholder="21000"></label><button id="ntAdd" class="primary">Add tractor</button></div>
     <div class="scroll"><table><thead><tr><th>Unit</th><th>Year · make · model</th><th>Status</th><th>Location</th><th class="r">Tare</th><th>Axles</th><th>Fifth wheel from steer</th><th>Engine</th><th>VIN · plate</th><th>Tires (steer / lift / drive)</th><th class="r">Configs</th><th>Notes</th><th></th></tr></thead><tbody>
     ${S.tractors.filter(m).map(t=>`<tr><td><b>${esc(t.id)}</b></td><td class="small">${t.make?esc([t.year,t.make,t.model].join(' ')):'<span class="muted">not in truck list</span>'}</td><td><select data-tf="status" data-id="${esc(t.id)}" data-k="tractors">${STAT.map(s=>`<option ${s===t.status?'selected':''}>${s}</option>`).join('')}</select></td><td><input data-tf="location" data-id="${esc(t.id)}" data-k="tractors" value="${esc(t.location)}" style="min-width:110px"></td><td class="r"><input data-tf="tare" data-ty="w" data-id="${esc(t.id)}" data-k="tractors" value="${wv(t.tare)}" style="width:90px;text-align:right" placeholder="unknown"></td><td>${t.unit?`Steer + ${t.unit.axles.length-1}`:t.csvAxles?`${t.csvAxles} axles <span class="muted small">not measured</span>`:'<span class="muted">not measured</span>'}</td><td>${t.unit?fL(t.unit.hitch):'–'}</td><td class="small">${esc(t.engine||'')}</td><td class="small">${esc(t.vin||'')}${t.plate?'<br>'+esc(t.plate+' '+(t.plateState||'')):''}</td><td class="small">${esc([t.tires?.steer,t.tires?.lift,t.tires?.drive].filter(Boolean).join(' / '))}</td><td class="r">${cfgCount('tractor',t.id)}</td><td><input data-tf="notes" data-id="${esc(t.id)}" data-k="tractors" value="${esc(t.notes)}" style="min-width:140px"></td><td style="white-space:nowrap"><button data-newcfg-tr="${esc(t.id)}">Configure</button> <button class="ghost danger" data-del="tractors" data-id="${esc(t.id)}">Delete</button></td></tr>`).join('')}</tbody></table></div>`}
   else if(tab==='trailers'){const sm=Object.entries(S.stretchModels||{});h+=`<div class="chips">${cnt('trailers')}</div>${sm.length?`<div class="card"><h2>Stretch limits by model <span class="small muted">used by the stretch slider on every rig with these trailers</span></h2><div class="scroll"><table><thead><tr><th>Model</th><th>Trailers</th><th>Max extension (${lU()})</th><th>Stops every</th><th>Fully open</th><th>Source</th></tr></thead><tbody>${sm.map(([k,m])=>{const ts=S.trailers.filter(t=>t.stretchKey===k),L=ts.map(t=>t.lengthFt).filter(Boolean)[0];return`<tr><td><b>${esc(m.label)}</b></td><td>${esc(ts.map(t=>t.id).join(', '))}</td><td><input data-sm="max" data-key="${esc(k)}" value="${lv(m.max)}" style="width:90px"></td><td><input data-sm="step" data-key="${esc(k)}" value="${lv(m.step)}" style="width:80px"></td><td>${L?fL(L*12+m.max):'–'}</td><td class="small" style="white-space:normal;min-width:260px">${esc(m.src||'')}</td></tr>`}).join('')}</tbody></table></div></div>`:''}<div class="addrow"><label>New trailer unit #<input id="nlId" placeholder="DL901"></label><label>Type<select id="nlType">${DECKS.map(d=>`<option>${d}</option>`).join('')}</select></label><label>Tare (${wU()})<input id="nlTare" inputmode="numeric" placeholder="20000"></label><label>Axles<input id="nlAx" inputmode="numeric" value="3"></label><label>Width<select id="nlW"><option value="102">8′ 6″</option><option value="120">10′</option></select></label><button id="nlAdd" class="primary">Add trailer</button></div>
     <div class="scroll"><table><thead><tr><th>Unit</th><th>Description</th><th>Year · make · model</th><th>Type (drawing)</th><th>Status</th><th>Location</th><th class="r">Tare</th><th>Length · width · deck</th><th>Axles</th><th>Tires</th><th>VIN · plate</th><th>Pony motor</th><th>Sheet tag</th><th class="r">Configs</th><th>Notes</th><th></th></tr></thead><tbody>
-    ${S.trailers.filter(m).map(t=>`<tr><td><b>${esc(t.id)}</b>${t.extra?` <span class="small muted">${esc(t.extra)}</span>`:''}</td><td class="small">${esc(t.desc||'')}${t.capTons?` <b>${t.capTons} ton</b>`:''}</td><td class="small">${t.make?esc([t.year,t.make,t.model].filter(Boolean).join(' ')):'<span class="muted">not in trailer list</span>'}</td><td><select data-tf="type" data-id="${esc(t.id)}" data-k="trailers">${DECKS.map(d=>`<option ${d===t.type?'selected':''}>${d}</option>`).join('')}</select></td><td><select data-tf="status" data-id="${esc(t.id)}" data-k="trailers">${STAT.map(s=>`<option ${s===t.status?'selected':''}>${s}</option>`).join('')}</select></td><td><input data-tf="location" data-id="${esc(t.id)}" data-k="trailers" value="${esc(t.location)}" style="min-width:110px"></td><td class="r"><input data-tf="tare" data-ty="w" data-id="${esc(t.id)}" data-k="trailers" value="${wv(t.tare)}" style="width:90px;text-align:right" placeholder="unknown"></td><td class="small">${t.lengthFt?t.lengthFt+' ft':'–'} · ${fL(t.width)} · ${t.deckHt?t.deckHt+'″ deck':'–'}</td><td class="small">${t.cat==='trailer'||!t.cat?esc(invAxles(t))+(t.geoSource?`<br><span class="muted">${t.geoSource.includes('(sibling)')?'copied from '+esc(t.geoSource.replace(' (sibling)','')):'measured on '+esc(t.geoSource)}</span>`:t.units?.[0]?.assumedGeo?'<br><span class="muted">estimated</span>':''):esc((t.csvAxles||'–')+' · '+(t.cat==='jeep'?'jeep dolly':'dolly'))}</td><td class="small">${esc(t.tireSize||'')}</td><td class="small">${esc(t.vin||'')}${t.plate?'<br>'+esc(t.plate+' '+(t.plateState||'')):''}</td><td class="small">${esc(t.pony||'')}</td><td class="small">${esc(t.tag||'')}</td><td class="r">${cfgCount('trailer',t.id)}</td><td><input data-tf="notes" data-id="${esc(t.id)}" data-k="trailers" value="${esc(t.notes)}" style="min-width:140px"></td><td style="white-space:nowrap">${(t.cat||'trailer')==='trailer'?`<button data-newcfg-tl="${esc(t.id)}">Configure</button>`:''} <button class="ghost danger" data-del="trailers" data-id="${esc(t.id)}">Delete</button></td></tr>`).join('')}</tbody></table></div>`}
+    ${S.trailers.filter(m).map(t=>`<tr><td><b>${esc(t.id)}</b>${t.extra?` <span class="small muted">${esc(t.extra)}</span>`:''}</td><td class="small">${esc(t.desc||'')}${t.capTons?` <b>${t.capTons} ton</b>`:''}</td><td class="small">${t.make?esc([t.year,t.make,t.model].filter(Boolean).join(' ')):'<span class="muted">not in trailer list</span>'}</td><td><select data-tf="type" data-id="${esc(t.id)}" data-k="trailers">${DECKS.map(d=>`<option ${d===t.type?'selected':''}>${d}</option>`).join('')}</select></td><td><select data-tf="status" data-id="${esc(t.id)}" data-k="trailers">${STAT.map(s=>`<option ${s===t.status?'selected':''}>${s}</option>`).join('')}</select></td><td><input data-tf="location" data-id="${esc(t.id)}" data-k="trailers" value="${esc(t.location)}" style="min-width:110px"></td><td class="r"><input data-tf="tare" data-ty="w" data-id="${esc(t.id)}" data-k="trailers" value="${wv(t.tare)}" style="width:90px;text-align:right" placeholder="unknown"></td><td class="small">${t.lengthFt?t.lengthFt+' ft':'–'} · ${fL(t.width)} · ${t.deckHt?t.deckHt+'″ deck':'–'}${invWell(t)}</td><td class="small">${t.cat==='trailer'||!t.cat?esc(invAxles(t))+(t.geoSource?`<br><span class="muted">${t.geoSource.includes('(sibling)')?'copied from '+esc(t.geoSource.replace(' (sibling)','')):'measured on '+esc(t.geoSource)}</span>`:t.units?.[0]?.assumedGeo?'<br><span class="muted">estimated</span>':''):esc((t.csvAxles||'–')+' · '+(t.cat==='jeep'?'jeep dolly':'dolly'))}</td><td class="small">${esc(t.tireSize||'')}</td><td class="small">${esc(t.vin||'')}${t.plate?'<br>'+esc(t.plate+' '+(t.plateState||'')):''}</td><td class="small">${esc(t.pony||'')}</td><td class="small">${esc(t.tag||'')}</td><td class="r">${cfgCount('trailer',t.id)}</td><td><input data-tf="notes" data-id="${esc(t.id)}" data-k="trailers" value="${esc(t.notes)}" style="min-width:140px"></td><td style="white-space:nowrap">${(t.cat||'trailer')==='trailer'?`<button data-newcfg-tl="${esc(t.id)}">Configure</button>`:''} <button class="ghost danger" data-del="trailers" data-id="${esc(t.id)}">Delete</button></td></tr>`).join('')}</tbody></table></div>`}
   else if(tab==='commodities'){const used=id=>S.configs.reduce((t,c)=>t+c.loads.filter(l=>l.cid===id).length,0);
     h+=`<p class="small muted" style="margin:0">Saved loads. A 3D model (STL from CAD) is simplified in your browser, scaled to the commodity's size and turned so its long side runs along the trailer; use Turn around if the front ends up at the back. Pick one under Step 3 on the Configure tab and its size, weight and picture fill in. Editing a commodity here doesn't change loads already placed on rigs; use Reset in the load's panel for that.</p>
     <div class="addrow"><label>Name<input id="ncName" placeholder="Cat 299D3 XE"></label><label>Length (${lU()})<input id="ncL" placeholder="${US()?'12-0':'3.66'}"></label><label>Width<input id="ncW" placeholder="${US()?'7-0':'2.13'}"></label><label>Height<input id="ncH" placeholder="${US()?'7-6':'2.29'}"></label><label>Weight (${wU()})<input id="ncWt" inputmode="numeric"></label><label>Picture (optional)<input type="file" id="ncImg" accept="image/*" style="padding:4px"></label><label>3D model, STL (optional)<input type="file" id="ncStl" accept=".stl" style="padding:4px"></label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="ncBg" checked>Remove white background</label><button id="ncAdd" class="primary">Add commodity</button></div><div id="ncMsg"></div>
     <div class="scroll"><table><thead><tr><th>Picture</th><th>Name</th><th>Length</th><th>Width</th><th>Height</th><th class="r">Weight</th><th>Used</th><th></th></tr></thead><tbody>
     ${S.commodities.filter(m=>!q||m.name.toLowerCase().includes(q)).map(m=>`<tr><td>${m.img?`<img src="${esc(m.img)}" alt="" style="height:44px;width:auto;max-width:90px;display:block">`:'<span class="muted small">none</span>'}${m.mesh?`<span class="small muted">3D model · ${(m.mesh.nt||m.mesh.f.length/3).toLocaleString()} triangles</span>`:''}</td><td><input data-cf="name" data-id="${esc(m.id)}" value="${esc(m.name)}" style="min-width:200px"></td>${['len','wid','ht'].map(k=>`<td><input data-cf="${k}" data-ty="l" data-id="${esc(m.id)}" value="${lv(m[k])}" style="width:80px"></td>`).join('')}<td class="r"><input data-cf="w" data-ty="w" data-id="${esc(m.id)}" value="${wv(m.w)}" style="width:90px;text-align:right" inputmode="numeric"></td><td class="small">${used(m.id)} load${used(m.id)===1?'':'s'}</td><td style="white-space:nowrap"><label style="display:inline-block;margin:0;cursor:pointer"><span class="chip">${m.img?'Replace picture':'Add picture'}</span><input type="file" data-cimg="${esc(m.id)}" accept="image/*" hidden></label> ${m.img?`<button class="ghost" data-cimgdel="${esc(m.id)}">Remove picture</button>`:''}<label style="display:inline-block;margin:0;cursor:pointer"><span class="chip">${m.mesh?'Replace 3D model':'Add 3D model'}</span><input type="file" data-cstl="${esc(m.id)}" accept=".stl" hidden></label> ${m.mesh?`<button class="ghost" data-cturn="around" data-id="${esc(m.id)}" title="Face the other way">Turn around</button><button class="ghost" data-cturn="over" data-id="${esc(m.id)}" title="Flip upside down">Flip over</button><button class="ghost" data-cmeshdel="${esc(m.id)}">Remove model</button>`:''}<button class="ghost danger" data-del="commodities" data-id="${esc(m.id)}">Delete</button></td></tr>`).join('')||'<tr><td colspan="8" class="empty">No commodities yet</td></tr>'}</tbody></table></div>`}
+  else if(tab==='prules'){h+=renderPRules(ui.q)}
   else{h+=`<div class="scroll"><table><thead><tr><th>Configuration</th><th>Tractor</th><th>Trailer</th><th class="r">Axles</th><th class="r">Length</th><th class="r">Tare GVW</th><th class="r">Loads</th><th>Status</th><th>Notes</th><th></th></tr></thead><tbody>
     ${S.configs.filter(c=>!q||(c.name+' '+c.notes).toLowerCase().includes(q)).map(c=>{const a=calc(c);return`<tr><td><b>${esc(c.name)}</b>${c.assumed?.length?' <span class="small pm">check</span>':''}</td><td>${esc(c.tractor||'–')}</td><td>${esc(c.trailer||'–')}</td><td class="r">${c.units.reduce((t,u)=>t+u.axles.length,0)}</td><td class="r">${a.err?'–':fL(a.len)}</td><td class="r">${fN(c.units.reduce((t,u)=>t+(u.tare||0),0))}</td><td class="r">${c.loads.length}</td><td class="${a.status||''}">${a.err?'unstable':a.status==='ok'?'Legal':a.status==='pm'?'Permit':'Over'}</td><td class="small">${esc(c.notes)}</td><td style="white-space:nowrap"><button data-open="${esc(c.id)}">Open</button> <button class="ghost danger" data-del="configs" data-id="${esc(c.id)}">Delete</button></td></tr>`}).join('')}</tbody></table></div>`}
   $('#vInv').innerHTML=h;const iq=$('#iq');if(ui._qf){iq.focus();iq.setSelectionRange(iq.value.length,iq.value.length);ui._qf=false}
@@ -826,6 +857,1113 @@ function sheet(){const c=cur();const A2=calc(c);if(A2.err)return null;const sd=d
   <table><tr><th>Group</th>${G.map(g=>`<th>#${g.n} (axle ${g.ax.map(o=>o.n).join(',')})</th>`).join('')}<th>Total</th></tr>${[['Tare','tare'],['Accessories','acc'],['Payload','pay'],['Total','tot'],['Legal limit','legal'],['Permit limit','permit']].map(([n,k])=>`<tr><td>${n}</td>${G.map(g=>`<td class="${k==='tot'&&g.st!=='ok'?g.st:''}">${fN(g[k])}</td>`).join('')}<td>${k==='legal'?fN(80000):k==='permit'?'':fN(G.reduce((t,g)=>t+g[k],0))}</td></tr>`).join('')}</table>
   <table><tr><th>Load</th><th>Type</th><th>Weight</th><th>L × W × H</th><th>Front from</th></tr>${c.loads.map(l=>`<tr><td>${esc(l.name)}</td><td>${l.kind==='acc'?'Accessory':'Payload'}</td><td>${fW(l.w)}</td><td>${fL(l.len)} × ${fL(l.wid)} × ${fL(l.ht)}</td><td>${fL(l.x)} from ${l.ui?'kingpin':'steer'} of ${esc(KINDN[c.units[l.ui]?.kind]||'')}</td></tr>`).join('')||'<tr><td colspan="5">No loads</td></tr>'}</table>
   <p>Bridge formula: ${A2.brBad.length?A2.brBad.length+' of '+A2.br.length+' axle combinations exceed the legal formula.':'all axle combinations pass.'} ${c.notes?'Notes: '+esc(c.notes):''}</p></body></html>`}
+
+/* ---------- permit route network (offline, simplified US truck network) ---------- */
+const PNET_N=`SEA Seattle|WA|47.61|-122.33
+TAC Tacoma|WA|47.25|-122.44
+ELL Ellensburg|WA|46.99|-120.55
+SPO Spokane|WA|47.66|-117.43
+TRI Pasco / Tri-Cities|WA|46.24|-119.10
+POR Portland|OR|45.52|-122.68
+EUG Eugene|OR|44.05|-123.09
+MED Medford|OR|42.33|-122.87
+PEN Pendleton|OR|45.67|-118.79
+RED Redding|CA|40.59|-122.39
+SAC Sacramento|CA|38.58|-121.49
+SFO San Francisco|CA|37.77|-122.42
+OAK Oakland|CA|37.80|-122.27
+SJC San Jose|CA|37.34|-121.89
+STK Stockton|CA|37.96|-121.29
+FRE Fresno|CA|36.74|-119.79
+BAK Bakersfield|CA|35.37|-119.02
+LAX Los Angeles|CA|34.05|-118.24
+SBD San Bernardino|CA|34.11|-117.29
+PLM Palm Springs|CA|33.83|-116.55
+BAR Barstow|CA|34.90|-117.02
+NEE Needles|CA|34.85|-114.61
+SAN San Diego|CA|32.72|-117.16
+ELC El Centro|CA|32.79|-115.56
+BLY Blythe|CA|33.61|-114.60
+COE Coeur d'Alene|ID|47.68|-116.78
+BOI Boise|ID|43.62|-116.20
+TWF Twin Falls|ID|42.56|-114.46
+POC Pocatello|ID|42.87|-112.45
+IDF Idaho Falls|ID|43.49|-112.03
+MSO Missoula|MT|46.87|-113.99
+BTM Butte|MT|46.00|-112.53
+HEL Helena|MT|46.59|-112.04
+GTF Great Falls|MT|47.50|-111.30
+BZN Bozeman|MT|45.68|-111.04
+BIL Billings|MT|45.78|-108.50
+GDV Glendive|MT|47.11|-104.71
+SHR Sheridan|WY|44.80|-106.96
+BFW Buffalo|WY|44.35|-106.70
+GIL Gillette|WY|44.29|-105.50
+CPR Casper|WY|42.87|-106.31
+CHY Cheyenne|WY|41.14|-104.82
+LAR Laramie|WY|41.31|-105.59
+RWL Rawlins|WY|41.79|-107.24
+RKS Rock Springs|WY|41.59|-109.20
+EVN Evanston|WY|41.27|-110.96
+SLC Salt Lake City|UT|40.76|-111.89
+OGD Ogden|UT|41.22|-111.97
+PRV Provo|UT|40.23|-111.66
+CVF Cove Fort|UT|38.60|-112.59
+CDC Cedar City|UT|37.68|-113.06
+SGU St. George|UT|37.10|-113.58
+GRJ Green River|UT|38.99|-110.16
+LAS Las Vegas|NV|36.17|-115.14
+RNO Reno|NV|39.53|-119.81
+WMC Winnemucca|NV|40.97|-117.74
+ELK Elko|NV|40.83|-115.76
+WEN West Wendover|NV|40.74|-114.07
+TPH Tonopah|NV|38.07|-117.23
+KNG Kingman|AZ|35.19|-114.05
+FLG Flagstaff|AZ|35.20|-111.65
+HOL Holbrook|AZ|34.90|-110.16
+PHX Phoenix|AZ|33.45|-112.07
+TUS Tucson|AZ|32.22|-110.97
+YUM Yuma|AZ|32.69|-114.63
+QZS Quartzsite|AZ|33.66|-114.23
+GUP Gallup|NM|35.53|-108.74
+ABQ Albuquerque|NM|35.08|-106.65
+SAF Santa Fe|NM|35.69|-105.94
+TCC Tucumcari|NM|35.17|-103.72
+RAT Raton|NM|36.90|-104.44
+LCR Las Cruces|NM|32.32|-106.76
+DEM Deming|NM|32.27|-107.76
+LOR Lordsburg|NM|32.35|-108.71
+DEN Denver|CO|39.74|-104.99
+FTC Fort Collins|CO|40.59|-105.08
+COS Colorado Springs|CO|38.83|-104.82
+PUB Pueblo|CO|38.25|-104.61
+TRN Trinidad|CO|37.17|-104.51
+LMR Limon|CO|39.26|-103.69
+STG Sterling|CO|40.63|-103.21
+GWS Glenwood Springs|CO|39.55|-107.32
+GJT Grand Junction|CO|39.06|-108.55
+ELP El Paso|TX|31.76|-106.49
+VHN Van Horn|TX|31.04|-104.83
+FST Fort Stockton|TX|30.89|-102.88
+ODS Odessa|TX|31.85|-102.37
+MID Midland|TX|32.00|-102.08
+LBB Lubbock|TX|33.58|-101.86
+AMA Amarillo|TX|35.22|-101.83
+ABI Abilene|TX|32.45|-99.73
+WFS Wichita Falls|TX|33.91|-98.49
+FTW Fort Worth|TX|32.76|-97.33
+DAL Dallas|TX|32.78|-96.80
+DNT Denton|TX|33.21|-97.13
+WAC Waco|TX|31.55|-97.15
+AUS Austin|TX|30.27|-97.74
+SAT San Antonio|TX|29.42|-98.49
+LRD Laredo|TX|27.51|-99.51
+CRP Corpus Christi|TX|27.80|-97.40
+BRO Brownsville|TX|25.90|-97.50
+HOU Houston|TX|29.76|-95.37
+BMT Beaumont|TX|30.08|-94.10
+TYL Tyler|TX|32.35|-95.30
+LGV Longview|TX|32.50|-94.74
+TXK Texarkana|TX|33.43|-94.05
+OKC Oklahoma City|OK|35.47|-97.52
+TUL Tulsa|OK|36.15|-95.99
+ARD Ardmore|OK|34.17|-97.14
+LAW Lawton|OK|34.61|-98.39
+EKC Elk City|OK|35.41|-99.40
+MCA McAlester|OK|34.93|-95.77
+ICT Wichita|KS|37.69|-97.34
+EMP Emporia|KS|38.40|-96.18
+TOP Topeka|KS|39.05|-95.68
+SLN Salina|KS|38.84|-97.61
+HYS Hays|KS|38.88|-99.33
+GLD Goodland|KS|39.35|-101.71
+OMA Omaha|NE|41.26|-95.94
+LNK Lincoln|NE|40.81|-96.70
+GRI Grand Island|NE|40.92|-98.34
+NPL North Platte|NE|41.12|-100.77
+OGA Ogallala|NE|41.13|-101.72
+SNY Sidney|NE|41.14|-102.98
+FSD Sioux Falls|SD|43.54|-96.73
+MHE Mitchell|SD|43.71|-98.03
+CHM Chamberlain|SD|43.81|-99.33
+RAP Rapid City|SD|44.08|-103.23
+WTN Watertown|SD|44.90|-97.11
+FGO Fargo|ND|46.88|-96.79
+GFK Grand Forks|ND|47.93|-97.03
+BIS Bismarck|ND|46.81|-100.78
+DIK Dickinson|ND|46.88|-102.79
+MSP Minneapolis|MN|44.98|-93.27
+STC St. Cloud|MN|45.56|-94.16
+DLH Duluth|MN|46.79|-92.10
+RST Rochester|MN|44.02|-92.47
+ALT Albert Lea|MN|43.65|-93.37
+SUX Sioux City|IA|42.50|-96.40
+COU Council Bluffs|IA|41.26|-95.86
+DSM Des Moines|IA|41.59|-93.62
+IOW Iowa City|IA|41.66|-91.53
+CID Cedar Rapids|IA|41.98|-91.67
+DVN Davenport|IA|41.52|-90.58
+KC Kansas City|MO|39.10|-94.58
+STJ St. Joseph|MO|39.77|-94.85
+CMO Columbia|MO|38.95|-92.33
+STL St. Louis|MO|38.63|-90.20
+JOP Joplin|MO|37.08|-94.51
+SGF Springfield|MO|37.21|-93.29
+ROL Rolla|MO|37.95|-91.77
+CPG Cape Girardeau|MO|37.31|-89.52
+SIK Sikeston|MO|36.88|-89.59
+LIT Little Rock|AR|34.75|-92.29
+FSM Fort Smith|AR|35.39|-94.40
+FYV Fayetteville|AR|36.06|-94.16
+RUS Russellville|AR|35.28|-93.13
+WMP West Memphis|AR|35.15|-90.18
+JBR Jonesboro|AR|35.84|-90.70
+ELD El Dorado|AR|33.21|-92.67
+SHV Shreveport|LA|32.52|-93.75
+MLU Monroe|LA|32.51|-92.12
+ALX Alexandria|LA|31.31|-92.45
+LCH Lake Charles|LA|30.23|-93.22
+LFT Lafayette|LA|30.22|-92.02
+BTR Baton Rouge|LA|30.45|-91.15
+HAM Hammond|LA|30.50|-90.46
+MSY New Orleans|LA|29.95|-90.07
+SLI Slidell|LA|30.28|-89.78
+JAN Jackson|MS|32.30|-90.18
+VKS Vicksburg|MS|32.35|-90.88
+MEI Meridian|MS|32.36|-88.70
+HAT Hattiesburg|MS|31.33|-89.29
+GPT Gulfport|MS|30.37|-89.09
+TUP Tupelo|MS|34.26|-88.70
+GRN Grenada|MS|33.77|-89.81
+MOB Mobile|AL|30.69|-88.04
+MGM Montgomery|AL|32.38|-86.30
+BHM Birmingham|AL|33.52|-86.80
+TCL Tuscaloosa|AL|33.21|-87.57
+HSV Huntsville|AL|34.73|-86.59
+ANB Anniston|AL|33.66|-85.83
+DHN Dothan|AL|31.22|-85.39
+ATL Atlanta|GA|33.75|-84.39
+MCN Macon|GA|32.84|-83.63
+SAV Savannah|GA|32.08|-81.09
+AUG Augusta|GA|33.47|-81.97
+VLD Valdosta|GA|30.83|-83.28
+TFT Tifton|GA|31.45|-83.51
+CSG Columbus|GA|32.46|-84.99
+DLT Dalton|GA|34.77|-84.97
+BRU Brunswick|GA|31.15|-81.49
+JAX Jacksonville|FL|30.33|-81.66
+LKC Lake City|FL|30.19|-82.64
+TLH Tallahassee|FL|30.44|-84.28
+PNS Pensacola|FL|30.42|-87.22
+OCA Ocala|FL|29.19|-82.14
+DAB Daytona Beach|FL|29.21|-81.02
+ORL Orlando|FL|28.54|-81.38
+TPA Tampa|FL|27.95|-82.46
+FMY Fort Myers|FL|26.64|-81.87
+WPB West Palm Beach|FL|26.72|-80.05
+MIA Miami|FL|25.76|-80.19
+CHS Charleston|SC|32.78|-79.93
+COL Columbia|SC|34.00|-81.03
+GSP Greenville|SC|34.85|-82.40
+SPA Spartanburg|SC|34.95|-81.93
+FLO Florence|SC|34.20|-79.76
+CLT Charlotte|NC|35.23|-80.84
+STV Statesville|NC|35.78|-80.89
+WSM Winston-Salem|NC|36.10|-80.24
+GSO Greensboro|NC|36.07|-79.79
+DUR Durham|NC|35.99|-78.90
+RDU Raleigh|NC|35.78|-78.64
+FAY Fayetteville|NC|35.05|-78.88
+LUM Lumberton|NC|34.62|-79.01
+RMT Rocky Mount|NC|35.94|-77.79
+WLM Wilmington|NC|34.23|-77.94
+AVL Asheville|NC|35.60|-82.55
+KNX Knoxville|TN|35.96|-83.92
+CHA Chattanooga|TN|35.05|-85.31
+NSH Nashville|TN|36.16|-86.78
+COK Cookeville|TN|36.16|-85.50
+JCK Jackson|TN|35.61|-88.81
+MEM Memphis|TN|35.15|-90.05
+CKV Clarksville|TN|36.53|-87.36
+BRI Bristol|TN|36.60|-82.19
+LOU Louisville|KY|38.25|-85.76
+LEX Lexington|KY|38.04|-84.50
+BWG Bowling Green|KY|36.99|-86.44
+LDN London|KY|37.13|-84.08
+PAD Paducah|KY|37.08|-88.60
+OWB Owensboro|KY|37.77|-87.11
+EVV Evansville|IN|37.97|-87.57
+IND Indianapolis|IN|39.77|-86.16
+TRH Terre Haute|IN|39.47|-87.41
+FWA Fort Wayne|IN|41.08|-85.14
+GRY Gary|IN|41.59|-87.35
+SBN South Bend|IN|41.68|-86.25
+CHI Chicago|IL|41.88|-87.63
+JOL Joliet|IL|41.53|-88.08
+RFD Rockford|IL|42.27|-89.09
+PIA Peoria|IL|40.69|-89.59
+BMI Bloomington|IL|40.48|-88.99
+CMI Champaign|IL|40.12|-88.24
+SPI Springfield|IL|39.80|-89.65
+EFF Effingham|IL|39.12|-88.54
+MTV Mt. Vernon|IL|38.32|-88.90
+MKE Milwaukee|WI|43.04|-87.91
+MSN Madison|WI|43.07|-89.40
+GRB Green Bay|WI|44.51|-88.02
+WAU Wausau|WI|44.96|-89.63
+EAU Eau Claire|WI|44.81|-91.50
+TOM Tomah|WI|43.98|-90.50
+LSE La Crosse|WI|43.80|-91.24
+DET Detroit|MI|42.33|-83.05
+JXN Jackson|MI|42.25|-84.40
+KZO Kalamazoo|MI|42.29|-85.59
+BEN Benton Harbor|MI|42.12|-86.45
+GRR Grand Rapids|MI|42.96|-85.67
+LAN Lansing|MI|42.73|-84.56
+FNT Flint|MI|43.01|-83.69
+SAG Saginaw|MI|43.42|-83.95
+TOL Toledo|OH|41.65|-83.54
+LIM Lima|OH|40.74|-84.11
+DAY Dayton|OH|39.76|-84.19
+CIN Cincinnati|OH|39.10|-84.51
+CMH Columbus|OH|39.96|-83.00
+CLE Cleveland|OH|41.50|-81.69
+AKR Akron|OH|41.08|-81.52
+YNG Youngstown|OH|41.10|-80.65
+ZZV Zanesville|OH|39.94|-82.01
+CAM Cambridge|OH|40.03|-81.59
+PIT Pittsburgh|PA|40.44|-80.00
+ERI Erie|PA|42.13|-80.09
+CLR Clearfield|PA|41.03|-78.44
+SMS Somerset|PA|40.01|-79.08
+BRZ Breezewood|PA|39.99|-78.24
+CHB Chambersburg|PA|39.94|-77.66
+HBG Harrisburg|PA|40.27|-76.88
+SCR Scranton|PA|41.41|-75.66
+SDB Stroudsburg|PA|40.99|-75.19
+ABE Allentown|PA|40.60|-75.49
+PHL Philadelphia|PA|39.95|-75.17
+WHE Wheeling|WV|40.06|-80.72
+MGW Morgantown|WV|39.63|-79.96
+PKB Parkersburg|WV|39.27|-81.56
+CRW Charleston|WV|38.35|-81.63
+HTS Huntington|WV|38.42|-82.45
+BKW Beckley|WV|37.78|-81.19
+MRT Martinsburg|WV|39.46|-77.96
+HGR Hagerstown|MD|39.64|-77.72
+FRD Frederick|MD|39.41|-77.41
+BWI Baltimore|MD|39.29|-76.61
+DCB Washington DC (Capital Beltway, MD)|MD|38.99|-76.94
+WIL Wilmington|DE|39.74|-75.55
+TRE Trenton|NJ|40.22|-74.76
+NBR New Brunswick|NJ|40.49|-74.45
+NWK Newark|NJ|40.73|-74.17
+FTL Fort Lee (G.W. Bridge)|NJ|40.85|-73.97
+BRX New York (Bronx)|NY|40.84|-73.87
+NBG Newburgh|NY|41.50|-74.01
+ALB Albany|NY|42.65|-73.75
+UCA Utica|NY|43.10|-75.23
+SYR Syracuse|NY|43.05|-76.15
+ROC Rochester|NY|43.16|-77.61
+BUF Buffalo|NY|42.89|-78.88
+BGM Binghamton|NY|42.10|-75.91
+ELM Elmira|NY|42.09|-76.81
+NHV New Haven|CT|41.31|-72.92
+HFD Hartford|CT|41.76|-72.68
+NLN New London|CT|41.36|-72.10
+PVD Providence|RI|41.82|-71.41
+BOS Boston|MA|42.36|-71.06
+WOR Worcester|MA|42.26|-71.80
+SPR Springfield|MA|42.10|-72.59
+MHT Manchester|NH|42.99|-71.46
+CON Concord|NH|43.21|-71.54
+PSM Portsmouth|NH|43.07|-70.76
+PWM Portland|ME|43.66|-70.26
+BGR Bangor|ME|44.80|-68.77
+BRB Brattleboro|VT|42.85|-72.56
+WRJ White River Junction|VT|43.65|-72.32
+BTV Burlington|VT|44.48|-73.21
+WIN Winchester|VA|39.19|-78.16
+SPF Springfield|VA|38.79|-77.18
+FBG Fredericksburg|VA|38.30|-77.46
+RIC Richmond|VA|37.54|-77.44
+PET Petersburg|VA|37.23|-77.40
+EMV Emporia|VA|36.69|-77.54
+NOR Norfolk|VA|36.85|-76.29
+CHO Charlottesville|VA|38.03|-78.48
+STA Staunton|VA|38.15|-79.07
+ROA Roanoke|VA|37.27|-79.94
+CBG Christiansburg|VA|37.13|-80.41
+WYT Wytheville|VA|36.95|-81.08`;
+/* edges: A B route [share of A's state in % | explicit ST%,ST%] */
+const PNET_E=`SEA TAC I-5
+TAC POR I-5 85
+POR EUG I-5
+EUG MED I-5
+MED RED I-5 22
+RED SAC I-5
+SAC STK I-5
+STK LAX I-5
+STK FRE CA-99
+FRE BAK CA-99
+BAK LAX CA-99
+BAK BAR CA-58
+LAX SAN I-5
+SFO OAK I-80
+OAK SAC I-80
+OAK STK I-580
+SJC OAK I-880
+SAC RNO I-80 75
+RNO WMC I-80
+WMC ELK I-80
+ELK WEN I-80
+WEN SLC I-80 3
+SLC EVN I-80 85
+EVN RKS I-80
+RKS RWL I-80
+RWL LAR I-80
+LAR CHY I-80
+CHY SNY I-80 45
+SNY OGA I-80
+OGA NPL I-80
+NPL GRI I-80
+GRI LNK I-80
+LNK OMA I-80
+OMA COU I-80 50
+COU DSM I-80
+DSM IOW I-80
+IOW DVN I-80
+DVN JOL I-80 3
+JOL GRY I-80 70
+JOL CHI I-55
+GRY SBN I-80/90
+SBN TOL I-80/90 60
+TOL CLE I-80/90
+TOL YNG I-80
+YNG CLR I-80 12
+CLR SDB I-80
+SDB NWK I-80 6
+NWK FTL I-95
+FTL BRX I-95 50
+SEA ELL I-90
+ELL SPO I-90
+ELL TRI I-82
+TRI PEN I-82 50
+SPO COE I-90 45
+COE MSO I-90 45
+MSO BTM I-90
+BTM BZN I-90
+BZN BIL I-90
+BIL SHR I-90 70
+SHR BFW I-90
+BFW GIL I-90
+GIL RAP I-90 50
+RAP CHM I-90
+CHM MHE I-90
+MHE FSD I-90
+FSD ALT I-90 5
+ALT RST I-90
+RST LSE I-90 90
+LSE TOM I-90
+TOM MSN I-90/94
+MSN RFD I-39/90 75
+RFD CHI I-90
+CHI GRY I-90/94 55
+CLE ERI I-90 70
+ERI BUF I-90 45
+BUF ROC I-90
+ROC SYR I-90
+SYR UCA I-90
+UCA ALB I-90
+ALB SPR I-90 40
+SPR WOR I-90
+WOR BOS I-90
+BIL GDV I-94
+GDV DIK I-94 27
+DIK BIS I-94
+BIS FGO I-94
+FGO STC I-94 2
+STC MSP I-94
+MSP EAU I-94 30
+EAU TOM I-94
+MSN MKE I-94
+MKE CHI I-94 45
+GRY BEN I-94 65
+BEN KZO I-94
+KZO JXN I-94
+JXN DET I-94
+KC STJ I-29
+STJ COU I-29 65
+COU SUX I-29
+SUX FSD I-29 2
+FSD WTN I-29
+WTN FGO I-29 47
+FGO GFK I-29
+LRD SAT I-35
+SAT AUS I-35
+AUS WAC I-35
+WAC DAL I-35E
+WAC FTW I-35W
+FTW DNT I-35W
+DAL DNT I-35E
+DNT ARD I-35 55
+ARD OKC I-35
+OKC ICT I-35 67
+ICT EMP I-35
+EMP KC I-35 95
+KC DSM I-35 50
+DSM ALT I-35 92
+ALT MSP I-35
+MSP DLH I-35
+LCR ABQ I-25
+ABQ SAF I-25
+SAF RAT I-25
+RAT TRN I-25 35
+TRN PUB I-25
+PUB COS I-25
+COS DEN I-25
+DEN FTC I-25
+FTC CHY I-25 70
+CHY CPR I-25
+CPR BFW I-25
+SAN SBD I-15
+SBD BAR I-15
+BAR LAS I-15 74
+LAS SGU I-15 NV67,AZ25,UT8
+SGU CDC I-15
+CDC CVF I-15
+CVF PRV I-15
+PRV SLC I-15
+SLC OGD I-15
+OGD POC I-15 55
+POC IDF I-15
+IDF BTM I-15 42
+BTM HEL I-15
+HEL GTF I-15
+LAX SBD I-10
+SBD PLM I-10
+PLM BLY I-10
+BLY QZS I-10 20
+QZS PHX I-10
+PHX TUS I-10
+TUS LOR I-10 83
+LOR DEM I-10
+DEM LCR I-10
+LCR ELP I-10 55
+ELP VHN I-10
+VHN FST I-10
+FST SAT I-10
+SAT HOU I-10
+HOU BMT I-10
+BMT LCH I-10 42
+LCH LFT I-10
+LFT BTR I-10
+BTR HAM I-12
+HAM SLI I-12
+BTR MSY I-10
+MSY SLI I-10
+SLI GPT I-10 12
+GPT MOB I-10 65
+MOB PNS I-10 73
+PNS TLH I-10
+TLH LKC I-10
+LKC JAX I-10
+VHN ODS I-10/I-20
+ODS MID I-20
+MID ABI I-20
+ABI FTW I-20
+FTW DAL I-30
+DAL TYL I-20
+TYL LGV I-20
+LGV SHV I-20 67
+SHV MLU I-20
+MLU VKS I-20 96
+VKS JAN I-20
+JAN MEI I-20
+MEI TCL I-20/59 20
+TCL BHM I-20/59
+BHM ANB I-20
+ANB ATL I-20 45
+ATL AUG I-20
+AUG COL I-20 5
+COL FLO I-20
+DAL TXK I-30
+TXK LIT I-30 2
+BAR NEE I-40
+NEE KNG I-40 17
+KNG FLG I-40
+FLG HOL I-40
+HOL GUP I-40 78
+GUP ABQ I-40
+ABQ TCC I-40
+TCC AMA I-40 37
+AMA EKC I-40 78
+EKC OKC I-40
+OKC FSM I-40 97
+FSM RUS I-40
+RUS LIT I-40
+LIT WMP I-40
+WMP MEM I-40 70
+MEM JCK I-40
+JCK NSH I-40
+NSH COK I-40
+COK KNX I-40
+KNX AVL I-40 60
+AVL STV I-40
+STV WSM I-40
+WSM GSO I-40
+GSO DUR I-40/85
+DUR RDU I-40
+RDU WLM I-40
+OKC TUL I-44
+TUL JOP I-44 90
+JOP SGF I-44
+SGF ROL I-44
+ROL STL I-44
+OKC LAW I-44
+LAW WFS I-44 80
+LBB AMA I-27
+LBB MID TX-349
+LBB ABI US-84
+AMA WFS US-287
+WFS FTW US-287
+AMA RAT US-87 45
+HOU DAL I-45
+SAT CRP I-37
+HOU CRP US-59/77
+CRP BRO US-77
+AUS HOU US-290
+DAL MCA US-75 50
+MCA TUL US-75
+SHV ALX I-49
+ALX LFT I-49
+SHV TXK I-49 45
+TXK FSM US-71
+FSM FYV I-49
+FYV JOP I-49 50
+JOP KC I-49
+LIT ELD US-167
+WMP JBR I-555
+HAM JAN I-55 28
+JAN GRN I-55
+GRN MEM I-55 95
+WMP SIK I-55 55
+SIK CPG I-55
+CPG STL I-55
+STL SPI I-55 2
+SPI BMI I-55
+BMI JOL I-55
+SIK MTV I-57 13
+MTV EFF I-57
+EFF CMI I-57
+CMI CHI I-57
+STL MTV I-64 2
+MTV EVV I-64 62
+EVV LOU I-64 90
+LOU LEX I-64
+LEX HTS I-64 95
+HTS CRW I-64
+CRW BKW I-64/77
+BKW STA I-64 50
+STA CHO I-64
+CHO RIC I-64
+RIC NOR I-64
+MOB MGM I-65
+MGM BHM I-65
+BHM HSV I-65/565
+HSV NSH I-65 30
+BHM NSH I-65 60
+NSH BWG I-65 40
+BWG LOU I-65
+LOU IND I-65 2
+IND GRY I-65
+IND FWA I-69
+FWA LAN I-69 50
+LAN FNT I-69
+EVV IND I-69
+DEN LMR I-70
+LMR GLD I-70 85
+GLD HYS I-70
+HYS SLN I-70
+SLN TOP I-70
+TOP KC I-70 97
+KC CMO I-70
+CMO STL I-70
+STL EFF I-70 2
+EFF TRH I-70 85
+TRH IND I-70
+IND DAY I-70 60
+DAY CMH I-70
+CMH ZZV I-70
+ZZV CAM I-70
+CAM WHE I-70 95
+WHE PIT I-70/79 8
+DEN GWS I-70
+GWS GJT I-70
+GJT GRJ I-70 30
+GRJ CVF I-70
+CIN CMH I-71
+CMH CLE I-71
+LOU CIN I-71 90
+MIA FMY I-75
+FMY TPA I-75
+TPA OCA I-75
+OCA LKC I-75
+LKC VLD I-75 65
+VLD TFT I-75
+TFT MCN I-75
+MCN ATL I-75
+ATL DLT I-75
+DLT CHA I-75 80
+CHA KNX I-75
+KNX LDN I-75 60
+LDN LEX I-75
+LEX CIN I-75 97
+CIN DAY I-75
+DAY LIM I-75
+LIM TOL I-75
+TOL DET I-75 20
+DET FNT I-75
+FNT SAG I-75
+COL CLT I-77 85
+CLT STV I-77
+STV WYT I-77 65
+WYT BKW I-77 55
+CRW PKB I-77
+PKB CAM I-77 5
+CAM AKR I-77
+AKR CLE I-77
+AKR YNG I-76
+CRW MGW I-79
+MGW PIT I-79 15
+PIT ERI I-79
+KNX BRI I-81
+BRI WYT I-81 5
+WYT CBG I-81
+CBG ROA I-81
+ROA STA I-81
+STA WIN I-81
+WIN MRT I-81 45
+MRT HGR I-81 55
+HGR CHB I-81 45
+CHB HBG I-81
+HBG SCR I-81
+SCR BGM I-81 80
+BGM SYR I-81
+HBG BWI I-83 65
+SCR NBG I-84 55
+NBG HFD I-84 40
+HFD WOR I-84 70
+POR PEN I-84
+PEN BOI I-84 77
+BOI TWF I-84
+TWF OGD I-84 57
+POC TWF I-86/84
+MGM ATL I-85 47
+ATL GSP I-85 75
+GSP SPA I-85
+SPA CLT I-85 45
+CLT GSO I-85
+DUR PET I-85 40
+PET RIC I-95
+MIA WPB I-95
+WPB DAB I-95
+DAB JAX I-95
+DAB ORL I-4
+ORL TPA I-4
+ORL WPB FL Tpk
+JAX BRU I-95 35
+BRU SAV I-95
+SAV FLO I-95 6
+FLO LUM I-95 57
+LUM FAY I-95
+FAY RMT I-95
+RMT EMV I-95 55
+EMV PET I-95
+RIC FBG I-95
+FBG SPF I-95
+SPF DCB I-495 40
+DCB BWI I-95
+BWI WIL I-95 85
+WIL PHL I-95 40
+WIL NBR NJ Tpk 5
+PHL TRE I-95 90
+TRE NBR US-1
+NBR NWK NJ Tpk
+BRX NHV I-95 20
+NHV NLN I-95
+NLN PVD I-95 30
+PVD BOS I-95 15
+BOS PSM I-95 75
+PSM PWM I-95 5
+PWM BGR I-95
+NHV HFD I-91
+HFD SPR I-91 60
+SPR BRB I-91 82
+BRB WRJ I-91
+CON WRJ I-89 95
+WRJ BTV I-89
+BOS MHT I-93 55
+MHT CON I-93
+BRX NBG I-87
+NBG ALB I-87
+ALB BGM I-88
+BGM ELM I-86
+ELM ROC I-390
+GRR BEN I-196
+GRR LAN I-96
+LAN DET I-96
+GRR KZO US-131
+IND CMI I-74 62
+CMI BMI I-74
+BMI PIA I-74
+PIA DVN I-74 97
+CIN IND I-74 10
+RFD BMI I-39
+MSN WAU I-39
+MKE GRB I-43
+IOW CID I-380
+DEN STG I-76
+STG OGA I-76 60
+BHM TUP I-22 65
+TUP MEM I-22 90
+MEI HAT I-59
+HAT SLI I-59 90
+BHM CHA I-59/24 AL80,GA15,TN5
+CHA NSH I-24 TN97,GA3
+NSH CKV I-24
+CKV PAD I-24 5
+PAD MTV I-24 5
+AVL BRI I-26 45
+CHS COL I-26
+COL SPA I-26
+SPA AVL I-26 40
+GSO ROA US-220 40
+SPF WIN I-66
+FRD DCB I-270
+HGR FRD I-70
+FRD BWI I-70
+HGR MGW I-68 80
+PIT SMS I-76
+SMS BRZ I-76
+BRZ HGR I-70 55
+BRZ HBG I-76
+HBG PHL I-76
+HBG ABE I-78
+ABE NWK I-78 22
+PHL ABE I-476
+ABE SCR I-476
+MCN SAV I-16
+CSG ATL I-185
+CSG MGM US-80 10
+DHN MGM US-231
+DHN TLH US-231 AL20,FL80
+CHS SAV US-17 90
+CLT LUM US-74
+BWG OWB Natcher Pkwy
+OWB EVV US-41 85
+SLN ICT I-135
+KNG PHX US-93
+KNG LAS US-93 70
+SAN ELC I-8
+ELC YUM I-8 90
+YUM PHX I-8
+FLG PHX I-17
+LAS TPH US-95
+TPH RNO US-95
+TYL TXK US-59
+AMA LMR US-287 TX31,OK9,CO60`;
+
+/* ---------- state permit rules (planning estimates) ----------
+ h: legal height (ft) · sl: legal semitrailer length (ft) · sup: superload / beyond-routine thresholds (w,h,l ft; wt lb)
+ e: escort triggers "[m.|t.]dim>value:count"  dim = w h l ohf ohr wt · count "!" = police escort · m. = multilane/Interstate only · t. = two-lane only · c2 = two or more over-dimensions need 2
+ t: travel restrictions · f: single-trip fee schedule where known (os oversize, ow overweight, both, perK $ per 1,000 lb over legal, per10K $ per 10,000 lb over)
+ Sources: GAO-15-235SP state tables (legal height, semitrailer length, superload thresholds) and Trinity Logistics Over-Dimensional Shipping Guide (June 2025) for escorts and travel times. */
+const PRULES={
+AL:{n:'Alabama',h:13.5,sl:57,sup:{w:16,h:16,l:150,wt:180000},e:'l>90:1,l>105:2,ohr>5:1,w>12:1,w>14:2,h>16:1',t:'Daylight only, Mon–Sat; no Sunday or major holidays.'},
+AZ:{n:'Arizona',h:14,sl:53,sup:{w:14,h:16,l:120,wt:250000},e:'l>120:1,w>14:1,h>16:1',t:'Daylight only; weekend window for smaller loads; Phoenix/Tucson weekday peak-hour curfews; no major holidays.'},
+AR:{n:'Arkansas',h:13.5,sl:53.5,sup:{w:16,h:17,wt:180000},e:'m.w>14:1,m.w>16:2,t.w>12:1,t.w>14:2,l>100:1,l>130:2,h>15:1',t:'Daylight only, 7 days; Little Rock peak curfews on I-30/I-40/I-630; no major holidays.'},
+CA:{n:'California',h:14,sl:65,sup:{w:15,h:17,l:135},e:'w>12:1,m.w>14.92:2,t.w>13:2,m.w>16:!,t.w>15:!,l>120:1,h>16.08:1',t:'Most moves 24/7, but no 6–9 am movement around LA, San Diego, Sacramento and SF; no major holidays.'},
+CO:{n:'Colorado',h:14.5,sl:57.33,sup:{w:17,h:16,l:130,wt:200000},e:'m.l>115:1,t.l>85:1,ohr>25:1,w>13:1,w>15:2,h>16:1',t:'Sunrise to sunset; ≤12′ wide may run at night with lights; holiday-weekend restrictions.'},
+CT:{n:'Connecticut',h:13.5,sl:53,sup:{w:14,h:14,l:120,wt:140000},e:'m.l>100:1,m.l>120:2,t.l>80:1,t.l>100:2,ohr>25:1,m.w>12:1,t.w>12:2,w>13.5:2,w>14.92:3,h>14:1,h>15.25:2',t:'Daylight only; most loads no weekends; 13′6″+ wide or 14′+ high Tue–Thu 9–4 only; no major holidays.'},
+DE:{n:'Delaware',h:13.5,sl:53,sup:{w:15,h:15,l:120,wt:120000},e:'l>89.9:1,l>99.9:2,ohr>15:1,w>13:1,w>14:2,l>119.9:!,w>15:!,h>17.4:!,wt>120000:!',t:'Sunrise to sunset; no weekends; no major holidays (stop noon before, resume noon after).'},
+DC:{n:'District of Columbia',h:13.5,sl:48,sup:{},e:'w>12:1',t:'DDOT permit; city-street restrictions — verify route and hours.'},
+FL:{n:'Florida',h:13.5,sl:53,sup:{w:16,h:15,l:150,wt:199000},e:'l>75:1,l>95:2,w>12:1,w>14:2,w>15:!,h>14.5:1',t:'Daylight only; 10–14′ wide until noon Sat/Sun; Tampa/Miami-Dade rush-hour curfews; Turnpike limits 12′ W, 13′6″ H; no major holidays.'},
+GA:{n:'Georgia',h:13.5,sl:53,sup:{w:16,h:16,l:125,wt:150000},e:'l>100:1,l>125:2,w>12:1,w>14.67:2,h>15.5:1',t:'Over 75′ long needs a rear escort unless a rear amber light is used. Daylight only; Atlanta/I-285 weekday curfews 7–9 am & 4–6 pm; no major holidays.'},
+ID:{n:'Idaho',h:14,sl:53,sup:{w:16,h:16,l:120},e:'m.l>120:1,t.l>100:1,ohr>25:1,m.w>15:1,m.w>16:2,t.w>12:1,t.w>14:2,h>16:1',t:'Daylight only, 7 days; ≤10′ W, 110′ L, 14′6″ H may run 24/7 on most routes; city peak-hour limits over 13′ wide.'},
+IL:{n:'Illinois',h:13.5,sl:65,sup:{w:14.5,h:15,l:145,wt:120000},e:'l>110:1,w>14.5:1,h>14.5:1,l>145:3,w>16:3,h>18:!,l>200:!,w>18:!',t:'≤12′ W/13′6″ H may run 24/7; 14′6″ W & 15′ H daylight 7 days; larger Mon–Fri daylight + Sat morning; no travel from noon before major holidays.'},
+IN:{n:'Indiana',h:13.5,sl:53,sup:{w:16,h:15,l:110,wt:120000},e:'l>110:1,m.w>14.33:1,t.w>12.33:1,t.w>14.33:2,h>14.5:1,wt>200000:2,l>130:!,w>17:!',t:'≤10′ W continuous; 10′–14′4″ W daylight 7 days; 14′4″–16′ W Mon–Fri daylight; >16′ W or >15′ H Mon–Fri 8:30–3:30; holiday closures.'},
+IA:{n:'Iowa',h:13.5,sl:53,sup:{w:18,h:18,l:120,wt:156000},e:'l>120:1,ohf>25:1,h>14.5:1,m.w>16.5:1,t.w>14.5:1',t:'≤100′ L/11′ W/14′6″ H may run 24/7 on wide roads; larger daylight incl. weekends; I-235 Des Moines weekday curfews.',f:{os:35}},
+KS:{n:'Kansas',h:14,sl:59.5,sup:{w:16.5,h:18,l:126,wt:150000},e:'h>18:1,m.w>16.5:2,t.w>14:2',t:'Daylight only (½ hr before sunrise to ½ hr after sunset), 7 days; holidays only if approved on permit.'},
+KY:{n:'Kentucky',h:13.5,sl:53,sup:{w:16,h:15.5,l:125,wt:250000},e:'ohr>10:1,m.w>12:1,m.w>14:2,m.w>16:4,m.l>110:1,m.l>120:3,t.w>10.5:1,t.w>12:2,t.l>75:1,t.l>85:2,t.l>120:3,h>14.92:1',t:'24/7 with permit except Northern KY, Lexington and Owensboro bridge curfews 7–9 am & 4–6 pm.'},
+LA:{n:'Louisiana',h:14,sl:59.5,sup:{w:18,h:16.5,l:125,wt:232000},e:'l>90:1,w>12:1,h>16.5:1,l>125:!,w>16:!',t:'Daylight only, 7 days; New Orleans bridge and big-city Interstate curfews for >12′ wide; no major holidays.'},
+ME:{n:'Maine',h:14,sl:53,sup:{w:16,h:16,l:125,wt:130000},e:'l>80:1,w>12:1,l>125:!,w>16:!',t:'Daylight only, 7 days; no weekend travel in July and August; no major holidays.'},
+MD:{n:'Maryland',h:13.5,sl:53,sup:{w:16,h:16,l:120,wt:120000},e:'l>85:1,w>13:1,h>14.5:1,wt>120000:1,w>14:2,l>140:2,w>16:!,wt>130000:!',t:'Daylight Mon–Fri, Sat until noon, no Sunday; beltway limits for >12′ wide; six major holidays.'},
+MA:{n:'Massachusetts',h:13.5,sl:53,sup:{w:14.92,h:14.92,l:115,wt:130000},e:'l>80:1,l>95:2,w>12:1,w>13.5:2,h>13.67:1,h>13.92:2,l>115:!,w>14.92:!,h>14.92:!',t:'Under 12′ W & 14′ H: Mon 12:01 am to Sat noon and Sun; larger: sunrise–sunset Mon–Fri, not 7–9 am or 3:30–7 pm.'},
+MI:{n:'Michigan',h:13.5,sl:53,sup:{w:16,h:15,l:150},e:'l>90:1,l>100:2,ohr>15:1,w>12:1,w>14:2,h>14.42:1,h>15:2',t:'Daylight only; Sat/Sun until 3 pm; metro peak-hour limits for >12′ W or >90′ L; no major holidays. Michigan legal axle weights differ from federal.'},
+MN:{n:'Minnesota',h:13.5,sl:53,sup:{w:16,h:15.5,l:150,wt:155000},e:'l>95:1,l>110:2,m.w>14.5:1,t.w>14.5:2,h>15.42:1',t:'Sunrise to sunset; summer Fri 2 pm–Sat sunrise closures; metro and Duluth curfews.',f:{os:15}},
+MS:{n:'Mississippi',h:13.5,sl:53,sup:{w:16,h:15.5,l:120,wt:190000},e:'l>95:1,l>105:2,ohr>15:1,w>13:1,w>16:2,h>15.5:1',t:'Daylight only, Mon–Sat, no Sunday; ≤12′ W/13′6″ H/99′ L may run 24 hr incl. Sunday.'},
+MO:{n:'Missouri',h:14,sl:53,sup:{w:16,h:16,l:150,wt:160000},e:'l>90:1,m.w>14:1,t.w>12.33:1,t.w>14:2,h>15.5:1',t:'Daylight only, 7 days; >14′ wide no weekends; St. Louis, Kansas City, Springfield weekday curfews; holiday closures.',f:{os:15,ow:15,per10K:20}},
+MT:{n:'Montana',h:14,sl:53,sup:{w:18,h:17,l:150},e:'m.l>120:1,m.w>16.5:1,t.w>12.5:1,t.w>14:2,h>17:1',t:'≤10′ W/15′6″ H/110′ L continuous; larger daylight; weekend closures on Red Routes.'},
+NE:{n:'Nebraska',h:14.5,sl:53,sup:{w:16,h:16,l:100,wt:160000},e:'l>90:1,w>12:1,h>14.5:1',t:'Daylight only, 7 days; Lincoln/Omaha weekday curfews; game-day closures; holiday restrictions.'},
+NV:{n:'Nevada',h:14,sl:53,sup:{w:17,h:16,l:200,wt:500000},e:'l>110:1,ohr>25:1,m.w>14:1,m.w>16:2,t.w>12:1,t.w>14:2,t.w>16:3,h>15.5:1',t:'Daylight only; ≤12′ W/15′ H/110′ L may run at night; no I-80 Reno–CA or I-15 Las Vegas–CA over 12′ W at peak; no major holidays for large loads.'},
+NH:{n:'New Hampshire',h:13.5,sl:48,sup:{w:16,h:16,l:110,wt:150000},e:'m.w>12:1,t.w>12:2,w>18:2,h>13.5:1,ohr>15:1',t:'Daylight only, Mon–Fri; no weekends; no major holidays (plus MLK, Presidents, Columbus and Veterans Day).'},
+NJ:{n:'New Jersey',h:13.5,sl:53,sup:{w:18,h:16,l:120,wt:150000},e:'l>100:1,l>120:2,w>14:1,w>16:2,h>14:1',t:'Daylight only, 7 days; not on Route 495, Holland Tunnel, NJ Turnpike, Garden State Parkway or Atlantic City Expressway without their own permit; no major holidays.'},
+NM:{n:'New Mexico',h:14,sl:57.5,sup:{},e:'l>90:1,l>110:2,w>14:1,w>20:!,h>16:1',t:'Daylight only, Mon–Sat; ≤10′ W/14′6″ H/120′ L continuous; Albuquerque & Santa Fe weekday curfews; no major holidays.'},
+NY:{n:'New York',h:13.5,sl:53,sup:{w:16,h:16,l:160,wt:200000},e:'w>12:1,w>16:2,h>14:1,l>80:1,l>100:2,l>160:3,ohf>10:1,ohr>10:1,w>16:!',t:'Daylight only, Mon–Fri, Sat until noon for smaller loads; NYC often night-only; no major holidays. Thruway max height 13′6″.'},
+NC:{n:'North Carolina',h:13.5,sl:53,sup:{w:15,l:105,wt:132000},e:'w>12:1,w>16:3,w>16:!,l>110:1,l>150:2,ohr>15:1,h>14.42:1,wt>149999:1',f:{perDim:12},t:'Sunrise to sunset, Mon–Sat, no Sunday; >10′ wide rush-hour limits near Charlotte, Raleigh, Durham; no major holidays.'},
+ND:{n:'North Dakota',h:14,sl:53,sup:{w:18,h:18,l:120,wt:150000},e:'l>120:1,t.w>14.5:1,t.w>16:2,m.w>16:1,w>18:2,h>18:1',t:'Sunrise to sunset incl. weekends; >16′ W and >110′ L Sat after 1 pm or Sunday only.'},
+OH:{n:'Ohio',h:13.5,sl:53,sup:{w:14,h:14.5,wt:120000},e:'l>90:1,w>13:1,w>14.5:2,h>14.5:1,h>14.83:2,w>16:!',t:'Daylight only; >12′ wide until 3 pm Fri/Sat; county rush-hour curfews for >12′ W; no travel from noon before holidays.'},
+OK:{n:'Oklahoma',h:13.5,sl:59.5,sup:{w:16,h:15,l:110,wt:202000},e:'w>12:1,t.w>14:2,w>16:2,t.l>80:1,t.l>100:2,h>15.74:2',t:'Daylight only, 7 days; no oversize on Interstates in OKC/Tulsa counties 7–9 am & 3:30–6 pm weekdays; no major holidays.',f:{os:40,ow:40,both:80,perK:10}},
+OR:{n:'Oregon',h:14,sl:53,sup:{w:16,h:17,l:150},e:'m.l>120:1,m.w>14:1,t.l>105:1,t.l>120:2,t.w>12:1,t.w>14:2,h>14.5:1',t:'Daylight only Labor Day–Memorial Day; summer Saturday sunrise–noon; urban curfews >12′ W 7–9 am & 3–6 pm.'},
+PA:{n:'Pennsylvania',h:13.5,sl:53,sup:{w:16,l:160,wt:201000},e:'l>90:1,ohr>15:1,w>13:1,h>14.5:1,t.c2,l>160:!,w>16:!,wt>201000:!',t:'Daylight Mon–Fri, Sat sunrise–noon; >10′ wide or >85′ long no weekends; no travel from noon before six major holidays.'},
+RI:{n:'Rhode Island',h:13.5,sl:53,sup:{wt:200000},e:'l>80:1,l>90:2,ohr>15:1,w>12:1,w>14.5:2,h>14:1',t:'Daylight only, no weekends; no major holidays (or VJ Day).'},
+SC:{n:'South Carolina',h:13.5,sl:53,sup:{w:16,h:16,l:125,wt:130000},e:'ohr>10:1,w>12:1,w>14:2,w>16:3',t:'Daylight only, Mon–Sat, no Sunday; >130,000 lb Mon–Fri only; urban rush-hour limits 12′+; no major holidays.'},
+SD:{n:'South Dakota',h:14,sl:53,sup:{},e:'l>130:1,m.w>16:1,t.w>20:1',t:'Daylight only incl. weekends; ≤10′ W/14′6″ H/110′ L may run Interstates continuously; Black Hills width limits.'},
+TN:{n:'Tennessee',h:13.5,sl:53,sup:{w:16,h:15,l:120,wt:150000},e:'l>85:1,l>120:2,m.w>12.5:1,t.w>10:1,w>14:2,h>15:1',t:'Daylight only, Mon–Sat, no Sunday; city peak-hour curfews >12′6″ W or >85′ L; no major holidays.',f:{os:20,os14:30}},
+TX:{n:'Texas',h:14,sl:59,sup:{w:20,h:18.92,l:125,wt:254300},e:'l>110:1,l>125:2,ohr>20:1,ohr>30:2,w>14:1,w>16:2,h>17:1,h>18:2,c2',t:'Daylight only incl. weekends; ≤10′ W/legal H/≤100′ L may run at night on Interstates; city curfews on permit.',f:{os:60,ow:210}},
+UT:{n:'Utah',h:14,sl:53,sup:{w:17,h:17.5,wt:125000},e:'m.l>120:1,m.w>14:1,m.w>16:2,t.l>105:1,t.l>120:2,t.w>12:1,t.w>14:2,t.w>16:3,ohr>20:1,h>17.5:2',t:'Daylight only incl. weekends; county peak-hour curfews 6–9 am & 3:30–6 pm for >10′ W; no major holidays or Pioneer Day.'},
+VT:{n:'Vermont',h:13.5,sl:53,sup:{w:14.92,h:13.92,l:100,wt:150000},e:'l>80:1,ohr>15:1,w>12:1',t:'Daylight only; >10′6″ W, >100′ L or >108,000 lb no weekends; summer Friday limits; 45 mph cap.',f:{os:48}},
+VA:{n:'Virginia',h:13.5,sl:53,sup:{w:15,h:15,l:150,wt:115000},e:'m.l>120:1,m.l>150:2,t.l>85:1,t.l>150:2,ohf>10:1,ohr>15:1,m.w>12:1,m.w>14:2,m.w>16:3,t.w>12:2,t.w>14:3,t.w>16:4,h>14.42:1',t:'Sunrise–sunset, Mon–Sat; city limits curfews 7–9 am & 4–6 pm; Beltway/Richmond/Tidewater/Roanoke corridors; no major holidays.'},
+WA:{n:'Washington',h:14,sl:53,sup:{w:16,h:16,l:125,wt:200000},e:'m.l>125:1,m.w>14:1,t.l>105:1,t.w>11:2,h>14.5:1',t:'Daylight only incl. weekends; ≤12′ W/14′6″ H/105′ L may run at night; Seattle, Tacoma, Olympia, Vancouver commuter curfews.'},
+WV:{n:'West Virginia',h:13.5,sl:53,sup:{w:16,wt:120000},e:'m.l>95:1,m.l>100:2,t.l>75:1,t.l>95:2,ohr>10:1,m.w>12:1,m.w>14:2,t.w>10.5:1,t.w>12:2,w>15:3,h>15:1',t:'Daylight only Mon–Fri; weekends OK on Interstates within 14′6″ H, 14′ W, 95′ L; six major holidays.'},
+WI:{n:'Wisconsin',h:13.5,sl:53,sup:{w:16,wt:150000},e:'w>15:1',t:'≤12′ W/13′6″ H/100′ L may run 24/7 except Sun 4–8 pm; larger no darkness, Sat noon–Mon sunrise or Sun 4–8 pm; holidays restricted.'},
+WY:{n:'Wyoming',h:14,sl:60,sup:{w:18,h:17,l:110},e:'ohr>25:1,m.w>14:1,t.w>13.92:2,t.l>109:2',t:'Daylight only incl. weekends; ≤10′ W may run at night on Interstates with lights; ports of entry closed on holidays.'}
+};
+
+/* ---------- permit routing + checks ---------- */
+const PX_CITIES=`Port Arthur|TX|29.90|-93.93
+Freeport|TX|28.95|-95.36
+Pasadena|TX|29.69|-95.21
+Baytown|TX|29.74|-94.98
+Victoria|TX|28.81|-97.00
+McAllen|TX|26.20|-98.23
+San Angelo|TX|31.46|-100.44
+Big Spring|TX|32.25|-101.48
+Pecos|TX|31.42|-103.49
+Temple|TX|31.10|-97.34
+Bryan|TX|30.67|-96.37
+Lufkin|TX|31.34|-94.73
+Sherman|TX|33.64|-96.61
+Arlington|TX|32.74|-97.11
+Killeen|TX|31.12|-97.73
+Enid|OK|36.40|-97.88
+Muskogee|OK|35.75|-95.37
+Shawnee|OK|35.33|-96.93
+Hutchinson|KS|38.06|-97.93
+Dodge City|KS|37.75|-100.02
+Garden City|KS|37.97|-100.87
+Liberal|KS|37.04|-100.92
+Pine Bluff|AR|34.23|-92.00
+Texarkana|AR|33.44|-94.04
+Conway|AR|35.09|-92.44
+Houma|LA|29.60|-90.72
+Lake Providence|LA|32.81|-91.17
+Biloxi|MS|30.40|-88.89
+Pascagoula|MS|30.37|-88.56
+Columbus|MS|33.50|-88.43
+Natchez|MS|31.56|-91.40
+Decatur|AL|34.61|-86.98
+Gadsden|AL|34.01|-86.01
+Auburn|AL|32.61|-85.48
+Florence|AL|34.80|-87.68
+Albany|GA|31.58|-84.16
+Rome|GA|34.26|-85.16
+Athens|GA|33.96|-83.38
+Gainesville|GA|34.30|-83.82
+Gainesville|FL|29.65|-82.32
+Panama City|FL|30.16|-85.66
+Lakeland|FL|28.04|-81.95
+Port St. Lucie|FL|27.27|-80.35
+Fort Lauderdale|FL|26.12|-80.14
+Myrtle Beach|SC|33.69|-78.89
+Anderson|SC|34.50|-82.65
+Rock Hill|SC|34.92|-81.03
+Hickory|NC|35.73|-81.34
+Greenville|NC|35.61|-77.37
+Jacksonville|NC|34.75|-77.43
+Johnson City|TN|36.31|-82.35
+Kingsport|TN|36.55|-82.56
+Murfreesboro|TN|35.85|-86.39
+Cleveland|TN|35.16|-84.88
+Frankfort|KY|38.20|-84.87
+Ashland|KY|38.48|-82.64
+Lafayette|IN|40.42|-86.88
+Muncie|IN|40.19|-85.39
+Kokomo|IN|40.49|-86.13
+Decatur|IL|39.84|-88.95
+Quincy|IL|39.94|-91.41
+Kankakee|IL|41.12|-87.86
+Jefferson City|MO|38.58|-92.17
+Waterloo|IA|42.49|-92.34
+Dubuque|IA|42.50|-90.66
+Mason City|IA|43.15|-93.20
+Kearney|NE|40.70|-99.08
+Scottsbluff|NE|41.87|-103.67
+Aberdeen|SD|45.46|-98.49
+Pierre|SD|44.37|-100.35
+Minot|ND|48.23|-101.30
+Williston|ND|48.15|-103.62
+Mankato|MN|44.16|-94.00
+Appleton|WI|44.26|-88.42
+Oshkosh|WI|44.02|-88.54
+Kenosha|WI|42.58|-87.82
+Traverse City|MI|44.76|-85.62
+Muskegon|MI|43.23|-86.25
+Ann Arbor|MI|42.28|-83.74
+Canton|OH|40.80|-81.38
+Mansfield|OH|40.76|-82.52
+Lancaster|PA|40.04|-76.31
+York|PA|39.96|-76.73
+Reading|PA|40.34|-75.93
+Altoona|PA|40.52|-78.39
+State College|PA|40.79|-77.86
+Williamsport|PA|41.24|-77.00
+Wilkes-Barre|PA|41.25|-75.88
+Cumberland|MD|39.65|-78.76
+Salisbury|MD|38.36|-75.60
+Dover|DE|39.16|-75.52
+Camden|NJ|39.93|-75.12
+Elizabeth|NJ|40.66|-74.21
+Paterson|NJ|40.92|-74.17
+Atlantic City|NJ|39.36|-74.42
+Lynchburg|VA|37.41|-79.14
+Harrisonburg|VA|38.45|-78.87
+Danville|VA|36.59|-79.40
+Bristol|VA|36.60|-82.19
+Suffolk|VA|36.73|-76.58
+Clarksburg|WV|39.28|-80.34
+Bridgeport|CT|41.19|-73.20
+Stamford|CT|41.05|-73.54
+Waterbury|CT|41.56|-73.04
+Lowell|MA|42.64|-71.32
+New Bedford|MA|41.64|-70.93
+Augusta|ME|44.31|-69.78
+Rutland|VT|43.61|-72.97
+Plattsburgh|NY|44.70|-73.45
+Watertown|NY|43.97|-75.91
+Poughkeepsie|NY|41.70|-73.92
+Long Island (Hauppauge)|NY|40.83|-73.20
+Yakima|WA|46.60|-120.51
+Bellingham|WA|48.75|-122.48
+Vancouver|WA|45.64|-122.66
+Salem|OR|44.94|-123.04
+Bend|OR|44.06|-121.31
+Klamath Falls|OR|42.22|-121.78
+Lewiston|ID|46.42|-117.02
+Kalispell|MT|48.20|-114.31
+Miles City|MT|46.41|-105.84
+Riverton|WY|43.02|-108.38
+Farmington|NM|36.73|-108.22
+Roswell|NM|33.39|-104.52
+Hobbs|NM|32.70|-103.14
+Carlsbad|NM|32.42|-104.23
+Durango|CO|37.28|-107.88
+Greeley|CO|40.42|-104.71
+Moab|UT|38.57|-109.55
+Prescott|AZ|34.54|-112.47
+Casa Grande|AZ|32.88|-111.76
+Nogales|AZ|31.34|-110.93
+Modesto|CA|37.64|-121.00
+Ontario|CA|34.06|-117.65
+Long Beach|CA|33.77|-118.19
+Victorville|CA|34.54|-117.29
+Chico|CA|39.73|-121.84
+Carson City|NV|39.16|-119.77
+Henderson|NV|36.04|-114.98`;
+const PSTN={AL:'Alabama',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',DC:'District of Columbia',FL:'Florida',GA:'Georgia',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming'};
+const ROADF=1.12;
+function hav(a,b){const R=3958.8,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lon-a.lon)*r,s=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(s))}
+let PNET=null;
+function pnet(){if(PNET)return PNET;const N={},adj={},E=[];
+  for(const ln of PNET_N.split('\n')){const m=ln.match(/^(\S+) (.*)$/);if(!m)continue;const [name,st,la,lo]=m[2].split('|');N[m[1]]={k:m[1],name,st,lat:+la,lon:+lo};adj[m[1]]=[]}
+  for(const ln of PNET_E.split('\n')){const t=ln.trim().split(/\s+/);if(t.length<3)continue;const a=N[t[0]],b=N[t[1]];if(!a||!b)throw new Error('edge '+ln);
+    let sp=null,last=t[t.length-1],rt=t.slice(2);
+    if(/^\d+$/.test(last)&&t.length>3){sp=+last;rt=t.slice(2,-1)}else if(/^[A-Z]{2}\d+(,[A-Z]{2}\d+)*$/.test(last)){sp=last;rt=t.slice(2,-1)}
+    const mi=hav(a,b)*ROADF;let parts;
+    if(typeof sp==='string')parts=sp.split(',').map(x=>({st:x.slice(0,2),f:+x.slice(2)/100}));
+    else if(a.st===b.st)parts=[{st:a.st,f:1}];else{const f=sp==null?.5:sp/100;parts=[{st:a.st,f},{st:b.st,f:1-f}]}
+    const e={a:a.k,b:b.k,rt:rt.join(' '),mi,parts,i:E.length};E.push(e);adj[a.k].push(e);adj[b.k].push(e)}
+  const cities=[];for(const k in N)cities.push({name:N[k].name,st:N[k].st,lat:N[k].lat,lon:N[k].lon,node:k});
+  for(const ln of PX_CITIES.split('\n')){const [name,st,la,lo]=ln.split('|');if(cities.some(c=>c.name===name&&c.st===st))continue;cities.push({name,st,lat:+la,lon:+lo})}
+  const cen={};for(const k in N){const n=N[k],c=cen[n.st]||(cen[n.st]={lat:0,lon:0,n:0});c.lat+=n.lat;c.lon+=n.lon;c.n++}for(const s in cen){cen[s].lat/=cen[s].n;cen[s].lon/=cen[s].n}
+  return PNET={N,adj,E,cities,cen}}
+const cityLabel=c=>c.name+', '+c.st;
+function pnorm(s){return String(s||'').toLowerCase().replace(/[.']/g,'').replace(/\bsaint\b/g,'st').replace(/\bfort\b/g,'ft').replace(/\bmount\b/g,'mt').replace(/\s+/g,' ').trim()}
+/* resolve free text to a place: "City, ST", "City ST", node code, or "lat, lon" */
+function geocode(q){const P=pnet();q=String(q||'').trim();if(!q)return null;
+  let m=q.match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);if(m){const lat=+m[1],lon=+m[2];if(Math.abs(lat)>90||Math.abs(lon)>180)return{err:'That latitude/longitude is out of range.'};const near=nearNode({lat,lon});return{name:`${lat.toFixed(3)}, ${lon.toFixed(3)}`,st:near.st,lat,lon,approxSt:true}}
+  if(P.N[q.toUpperCase()]&&q.length<=3){const n=P.N[q.toUpperCase()];return{name:n.name,st:n.st,lat:n.lat,lon:n.lon,node:n.k}}
+  m=q.match(/^(.*?)[,\s]+([A-Za-z]{2})$/);let name=q,st=null;if(m&&PSTN[m[2].toUpperCase()]){name=m[1];st=m[2].toUpperCase()}
+  else{const full=Object.entries(PSTN).find(([k,v])=>q.toLowerCase().endsWith(', '+v.toLowerCase())||q.toLowerCase().endsWith(' '+v.toLowerCase()));if(full){st=full[0];name=q.slice(0,q.length-full[1].length).replace(/[,\s]+$/,'')}}
+  const nn=pnorm(name);let hits=P.cities.filter(c=>pnorm(c.name)===nn&&(!st||c.st===st));
+  if(!hits.length)hits=P.cities.filter(c=>(pnorm(c.name).startsWith(nn)||pnorm(c.name).includes('('+nn))&&(!st||c.st===st));
+  if(!hits.length){if(!name&&st||(PSTN[q.toUpperCase()]))return{err:'Enter a city as well as the state, e.g. “Dallas, TX”.'};
+    const sv=Object.entries(PSTN).find(([k,v])=>v.toLowerCase()===q.toLowerCase());if(sv)return{err:'Enter a city as well as the state, e.g. “Dallas, TX”.'};
+    return{err:`“${q}” isn’t in the city list. Pick a nearby city from the suggestions, or type latitude, longitude (e.g. 32.78, -96.80).`}}
+  if(hits.length>1&&!st){const u=[...new Set(hits.map(h=>h.st))];if(u.length>1)return{err:`More than one “${name}”: add the state, e.g. ${hits.slice(0,3).map(cityLabel).join(' or ')}.`}}
+  const c=hits[0];return{name:c.name,st:c.st,lat:c.lat,lon:c.lon,node:c.node}}
+function nearNode(p,st){const P=pnet();let best=null,bd=Infinity;for(const k in P.N){const n=P.N[k];if(st&&n.st!==st)continue;if(!P.adj[k].length)continue;const d=hav(p,n);if(d<bd){bd=d;best=n}}return best}
+/* attach a place to the network: its own node, or the nearest node (prefer same state if close) */
+function attach(pl){const P=pnet();if(pl.node)return{n:P.N[pl.node],mi:0};const any=nearNode(pl),same=nearNode(pl,pl.st);let n=any;if(same&&hav(pl,same)<hav(pl,any)*1.6+15)n=same;return{n,mi:hav(pl,n)*1.25}}
+function dijkstra(a,b){const P=pnet(),dist={[a]:0},prev={},done=new Set();const Q=[[0,a]];
+  while(Q.length){let bi=0;for(let i=1;i<Q.length;i++)if(Q[i][0]<Q[bi][0])bi=i;const [d,k]=Q.splice(bi,1)[0];if(done.has(k))continue;done.add(k);if(k===b)break;
+    for(const e of P.adj[k]){const o=e.a===k?e.b:e.a;const nd=d+e.mi;if(nd<(dist[o]??Infinity)){dist[o]=nd;prev[o]={k,e};Q.push([nd,o])}}}
+  if(dist[b]==null)return null;const segs=[];let k=b;while(k!==a){const p=prev[k];segs.unshift({e:p.e,from:p.k,to:k});k=p.k}return segs}
+/* full route: origin → vias → destination */
+function planRoute(r){const P=pnet();const stops=[r.o,...String(r.via||'').split(/;|\|/).map(s=>s.trim()).filter(Boolean),r.d];
+  const pl=[];for(const s of stops){const g=geocode(s);if(!g)return{err:'Enter an origin and a destination.'};if(g.err)return{err:g.err};pl.push(g)}
+  const segs=[];let total=0;const add=(st,mi)=>{if(mi<=0)return;let s=segsSt.find(x=>x.st===st);if(!s){s={st,mi:0};segsSt.push(s)}s.mi+=mi;total+=mi};const segsSt=[];const path=[];
+  for(let i=0;i<pl.length-1;i++){const A=attach(pl[i]),B=attach(pl[i+1]);
+    if(i===0){add(pl[i].st,A.mi);path.push([pl[i].lat,pl[i].lon])}
+    if(A.n.k!==B.n.k){const sg=dijkstra(A.n.k,B.n.k);if(!sg)return{err:'No route found between those places on the network.'};
+      for(const s of sg){const fwd=s.e.a===s.from;const parts=fwd?s.e.parts:[...s.e.parts].reverse();parts.forEach(p=>add(p.st,s.e.mi*p.f));segs.push({rt:s.e.rt,from:s.from,to:s.to,mi:s.e.mi});path.push([P.N[s.from].lat,P.N[s.from].lon],[P.N[s.to].lat,P.N[s.to].lon])}}
+    else if(!path.length)path.push([A.n.lat,A.n.lon]);
+    add(pl[i+1].st,B.mi);path.push([pl[i+1].lat,pl[i+1].lon])}
+  const routes=[];segs.forEach(s=>{const l=routes[routes.length-1];if(l&&l.rt===s.rt)l.mi+=s.mi;else routes.push({rt:s.rt,mi:s.mi})});
+  return{places:pl,states:segsSt,total,segs,path,routes}}
+/* parse escort triggers */
+function parseEsc(s){return String(s||'').split(',').map(x=>x.trim()).filter(Boolean).map(x=>{let road=null;let m=x.match(/^([mt])\.(.*)$/);if(m){road=m[1];x=m[2]}
+  if(x==='c2')return{road,c2:true};m=x.match(/^(w|h|l|ohf|ohr|wt)\s*>\s*([\d.]+)\s*:\s*(\d+|!)$/);if(!m)return{bad:x};return{road,dim:m[1],v:+m[2],n:m[3]==='!'?0:+m[3],police:m[3]==='!'}})}
+/* measure a configuration for permit purposes (ft / lb) */
+function measure(c,A){const cfg=effCfg(c);let unitFront=Infinity,unitRear=-Infinity,tlFront=Infinity;cfg.units.forEach((u,i)=>{const f=A.refs[i]+(u.front??0),r=A.refs[i]+(u.rear??0);unitFront=Math.min(unitFront,f);unitRear=Math.max(unitRear,r);if(i>0)tlFront=Math.min(tlFront,f)});
+  let lf=Infinity,lr=-Infinity;cfg.loads.forEach(l=>{if(!cfg.units[l.ui])return;const x=A.refs[l.ui]+l.x;lf=Math.min(lf,x);lr=Math.max(lr,x+l.len)});
+  const ohf=isFinite(lf)?Math.max(0,unitFront-lf):0,ohr=isFinite(lr)?Math.max(0,lr-unitRear):0;
+  let tRear=-Infinity;cfg.units.forEach((u,i)=>{if(i>0)tRear=Math.max(tRear,A.refs[i]+(u.rear??0))});let tl=isFinite(tlFront)?(Math.max(tRear,lr)-tlFront):0;const inv=S.trailers.find(t=>t.id===c.trailer),u1=c.units[1];if(c.units.length===2&&inv?.lengthFt&&u1)tl+=inv.lengthFt*12-((u1.rear??0)-(u1.front??0));
+  const s=S.settings,ow=[];if(A.gross>s.legal.gross+0.5)ow.push(`gross ${fW(A.gross)} over ${fW(s.legal.gross)}`);
+  A.groups.forEach(g=>{if(g.tot>g.legal+0.5)ow.push(`axle group ${g.n} ${fW(g.tot)} over ${fW(g.legal)}`)});if(A.brBad.length)ow.push(`bridge formula (${A.brBad.length} axle span${A.brBad.length>1?'s':''})`);
+  return{w:A.wid/12,h:A.ht>0?A.ht/12:0,l:A.len/12,tl:tl/12,ohf:ohf/12,ohr:ohr/12,wt:A.gross,ow,loaded:cfg.loads.some(l=>l.kind==='payload')}}
+function ruleOf(st){const b=PRULES[st]||{n:PSTN[st]||st,h:13.5,sl:53,sup:{},e:'w>12:1',t:'No data for this state; verify with the permit office.'};const o=(S.permitRules||{})[st];if(!o)return b;return{...b,...o,sup:{...b.sup,...(o.sup||{})},edited:true}}
+const fmtFt=ft=>fL(ft*12);
+function checkState(st,M,road){const r=ruleOf(st),why=[],ow=M.ow.slice(),EPS=0.01;
+  if(M.w>8.5+EPS)why.push('width '+fmtFt(M.w)+' > 8′ 6″');
+  if(M.h>r.h+EPS)why.push('height '+fmtFt(M.h)+' > '+fmtFt(r.h));
+  if(M.tl>r.sl+EPS)why.push('trailer + load '+fmtFt(M.tl)+' > '+fmtFt(r.sl));
+  const os=why.length>0,isow=ow.length>0;
+  const sup=[];const su=r.sup||{};if(su.w&&M.w>su.w+EPS)sup.push('width over '+fmtFt(su.w));if(su.h&&M.h>su.h+EPS)sup.push('height over '+fmtFt(su.h));if(su.l&&M.l>su.l+EPS)sup.push('length over '+fmtFt(su.l));if(su.wt&&M.wt>su.wt)sup.push('weight over '+fW(su.wt));
+  let n=0,police=false,pole=false;const trig=[];const dims=new Set();let c2=false;
+  for(const x of parseEsc(r.e)){if(x.bad)continue;if(x.road&&x.road!==road)continue;if(x.c2){c2=true;continue}
+    const val=x.dim==='wt'?M.wt:M[x.dim];if(!(val>x.v+EPS))continue;
+    if(x.police){police=true;trig.push('police: '+dimTxt(x));continue}
+    if(x.n>n)n=x.n;dims.add(x.dim[0]==='o'?'oh':x.dim);if(x.dim==='h')pole=true;trig.push(dimTxt(x)+' → '+x.n)}
+  if(c2&&dims.size>=2&&n<2){n=2;trig.push('two or more over-dimensions → 2')}
+  if(!os&&!isow){n=0;police=false;pole=false}
+  return{st,r,os,ow:isow,why,owWhy:ow,sup,esc:n,police,pole,trig}}
+function dimTxt(x){const nm={w:'width',h:'height',l:'length',ohf:'front overhang',ohr:'rear overhang',wt:'weight'}[x.dim];return nm+' > '+(x.dim==='wt'?fW(x.v):fmtFt(x.v))}
+function feeOf(c,M){const f=c.r.f;const set=S.permitSet||{};if(!c.os&&!c.ow)return{amt:0};
+  if(!f)return{amt:+(set.defFee??50),est:true};let amt=0;const over=Math.max(0,M.wt-S.settings.legal.gross);
+  if(c.os&&c.ow&&f.both!=null)amt=f.both;else{if(c.os)amt+=(M.w>14&&f.os14!=null?f.os14:(f.os??0));if(c.ow)amt+=(f.ow??f.os??0)}
+  if(f.perDim)amt+=f.perDim*((c.why.length)+(c.ow?1:0));
+  if(c.ow&&f.perK)amt+=Math.ceil(over/1000)*f.perK;if(c.ow&&f.per10K)amt+=Math.ceil(over/10000)*f.per10K;
+  const est=c.ow&&f.ow==null&&f.both==null;return{amt,est}}
+function permitReport(c){const A=calc(c);if(A.err)return{err:A.err};const r=c.route||{};if(!r.o||!r.d)return{A,M:measure(c,A),need:true};
+  const R=planRoute(r);if(R.err)return{A,M:measure(c,A),err:R.err};const M=measure(c,A),road=r.road||'m';
+  let states=R.states.filter(s=>!(r.drop||[]).includes(s.st)).map(s=>({...s}));
+  for(const [st,mi] of Object.entries(r.add||{})){const s=states.find(x=>x.st===st);if(s)s.mi=+mi;else states.push({st,mi:+mi,added:true})}
+  const rate=+((S.permitSet||{}).escortRate??2.25);
+  const rows=states.map(s=>{const k=checkState(s.st,M,road);const fee=feeOf(k,M);return{...k,mi:s.mi,added:s.added,fee,escCost:k.esc*s.mi*rate}});
+  const tot={mi:rows.reduce((t,x)=>t+x.mi,0),permits:rows.filter(x=>x.os||x.ow).length,sup:rows.filter(x=>x.sup.length).length,fee:rows.reduce((t,x)=>t+(x.fee.amt||0),0),feeEst:rows.some(x=>x.fee.est),esc:rows.reduce((t,x)=>t+x.escCost,0),maxEsc:Math.max(0,...rows.map(x=>x.esc)),police:rows.filter(x=>x.police).length};
+  return{A,M,R,rows,tot,road}}
 
 /* ---------- events ---------- */
 const app=$('#app');
@@ -911,7 +2049,7 @@ app.addEventListener('change',e=>{const t=e.target,d=t.dataset,c=cur();
   if(d.df){const u=c.units[ui.sel.i];const v=val();if(v==null)return renderProps();return commit(()=>{u.deck=u.deck||{};u.deck[d.df]=Math.round(v)})}
   if(d.af){const a=c.units[ui.sel.i].axles[+d.ai];let v=d.af==='lift'?t.checked:d.af==='tires'?+t.value:val();if(v==null||(typeof v==='number'&&isNaN(v)))return renderProps();return commit(()=>{a[d.af]=d.af==='x'?Math.round(v):v;if(d.af==='x')c.units[ui.sel.i].axles.sort((p,q)=>p.x-q.x)})}
 });
-app.addEventListener('input',e=>{if(e.target.id==='extR'){const c=cur(),i=mainIdx(c),u=c.units[i],st=stretchOf(c,i);if(!ui._extP){push();ui._extP=true}const sp=st.step||12,v=+e.target.value;u.ext=v>=st.max-sp/2?st.max:Math.round(v/sp)*sp;const L=(u.rear??0)-(u.front??0);$('#extV').textContent='+'+fL(u.ext);$('#extL').textContent=`of ${fL(st.max)} max · trailer ${fL(L)} closed → ${fL(L+u.ext)}`;if(!raf)raf=requestAnimationFrame(()=>{raf=0;renderLive()});return}if(e.target.id==='cq'){ui.cq=e.target.value;renderRail();const q=$('#cq');q.focus();q.setSelectionRange(q.value.length,q.value.length)}if(e.target.id==='iq'){ui.q=e.target.value;ui._qf=true;renderInv()}});
+app.addEventListener('input',e=>{if(e.target.id==='extR'){const c=cur(),i=mainIdx(c),u=c.units[i],st=stretchOf(c,i);if(!ui._extP){push();ui._extP=true}const sp=st.step||12,v=+e.target.value;u.ext=v>=st.max-sp/2?st.max:Math.round(v/sp)*sp;const L=(u.rear??0)-(u.front??0);$('#extV').textContent='+'+fL(u.ext);$('#extL').textContent=`of ${fL(st.max)} max · trailer ${fL(L)} closed → ${fL(L+u.ext)}${wellTxt(c)}`;if(!raf)raf=requestAnimationFrame(()=>{raf=0;renderLive()});return}if(e.target.id==='cq'){ui.cq=e.target.value;renderRail();const q=$('#cq');q.focus();q.setSelectionRange(q.value.length,q.value.length)}if(e.target.id==='iq'){ui.q=e.target.value;ui._qf=true;renderInv()}});
 // drag
 let drag=null;
 app.addEventListener('pointerdown',e=>{const fig=$('#fig');if(!fig.contains(e.target)||!drawn)return;const c=cur();const ld=e.target.closest('[data-load]'),hd=e.target.closest('[data-hitch]'),un=e.target.closest('[data-unit]');
@@ -934,6 +2072,99 @@ D.addEventListener('keydown',e=>{const tg=e.target.tagName;if((e.ctrlKey||e.meta
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();commit(()=>{c.loads=c.loads.filter(q=>q.id!==l.id);ui.sel=null})}});
 function doUndo(){if(!undo.length)return;S=JSON.parse(undo.pop());if(!cur())ui.cfg=S.configs[0]?.id||null;ui.sel=null;touch();render()}
 const ro=new ResizeObserver(()=>{if(ui.view==='config'&&cur())renderLive()});ro.observe($('.figwrap'));
+/* ---------- permits view ---------- */
+const PSTAT=x=>x.sup.length?'sup':(x.os||x.ow)?'pm':'ok';
+const money=v=>'$'+Math.round(v).toLocaleString();
+function escTxt(x){if(!x.esc&&!x.police)return'<span class="muted">none</span>';const p=[];if(x.esc)p.push(`<b>${x.esc}</b> pilot car${x.esc>1?'s':''}${x.pole?' (incl. height pole)':''}`);if(x.police)p.push('<b class="ov">police escort</b>');return p.join(' + ')}
+function pmap(rep){const P=pnet(),W=960,k=20.4,cx=Math.cos(38*Math.PI/180),pr=(la,lo)=>[((lo+125)*k*cx).toFixed(1),((49.6-la)*k).toFixed(1)],H=Math.round((49.6-24.2)*k);
+  const st={};(rep?.rows||[]).forEach(r=>st[r.st]=PSTAT(r));const onR=new Set();(rep?.R?.segs||[]).forEach(s=>{const e=P.adj[s.from].find(e=>(e.a===s.from&&e.b===s.to)||(e.b===s.from&&e.a===s.to));if(e)onR.add(e.i)});
+  let s=`<svg viewBox="0 0 ${Math.round(59*k*cx)} ${H}" class="pmap" role="img" aria-label="Route map">`;
+  s+=P.E.map(e=>{const a=P.N[e.a],b=P.N[e.b],[x1,y1]=pr(a.lat,a.lon),[x2,y2]=pr(b.lat,b.lon);return`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="pnet"/>`}).join('');
+  if(rep?.R){const pts=rep.R.path.map(([la,lo])=>pr(la,lo).join(',')).join(' ');s+=`<polyline points="${pts}" class="proute"/>`}
+  for(const code of Object.keys(PSTN)){const c=P.cen[code];if(!c)continue;const [x,y]=pr(c.lat,c.lon),t=st[code];s+=`<g class="pst ${t||''}"><rect x="${x-15}" y="${y-10}" width="30" height="20" rx="5"/><text x="${x}" y="${+y+4.5}">${code}</text></g>`}
+  (rep?.R?.places||[]).forEach((p,i,a)=>{const [x,y]=pr(p.lat,p.lon);const lab=i===0?'A':i===a.length-1?'B':String(i);s+=`<g class="ppin"><circle cx="${x}" cy="${y}" r="9"/><text x="${x}" y="${+y+4}">${lab}</text></g>`});
+  return s+'</svg>'}
+function renderPermits(){const el=$('#vPermits');const c=cur();
+  if(!c){el.innerHTML='<div class="empty">Build a configuration on the Configure tab first; the permit check uses its size and weight.</div>';return}
+  const r=c.route||{},rep=permitReport(c),M=rep.M,set=S.permitSet||{};
+  const P=pnet();const dl=`<datalist id="pcities">${P.cities.map(x=>`<option value="${esc(cityLabel(x))}">`).join('')}</datalist>`;
+  let h=`<div class="toolbar"><label style="min-width:260px;flex:1;max-width:420px">Rig and load<select id="pCfg">${S.configs.map(x=>`<option value="${esc(x.id)}" ${x.id===c.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label><span class="sp"></span><button id="pOpen">Open on Configure</button>${rep.rows?'<button id="pCsv">Download permit summary</button>':''}</div>`;
+  if(rep.err&&!M){el.innerHTML=h+`<div class="warn err">${esc(rep.err)}</div>`;return}
+  h+=`<div class="keys">${[['Overall width',fL(M.w*12),M.w>8.5],['Load height',M.h?fL(M.h*12):'no load',M.h>13.5],['Overall length',fL(M.l*12),false],['Trailer + load',fL(M.tl*12),M.tl>53],['Overhang front / rear',fL(M.ohf*12)+' / '+fL(M.ohr*12),M.ohr>4||M.ohf>3],['Gross weight',fW(M.wt),M.ow.length>0]].map(([a,b,f])=>`<div class="key"><small>${a}</small><b class="${f?'pm':''}">${b}</b></div>`).join('')}</div>
+  ${M.ow.length?`<div class="warn">Overweight in every state on the route: ${esc(M.ow.join('; '))}.</div>`:''}
+  <div class="card"><h2>Route</h2>${dl}<div class="proute-f">
+   <label>Origin<input id="pO" list="pcities" value="${esc(r.o||'')}" placeholder="City, ST or lat, lon" autocomplete="off"></label>
+   <button id="pSwap" class="ghost" title="Swap origin and destination" aria-label="Swap origin and destination">⇄</button>
+   <label>Destination<input id="pD" list="pcities" value="${esc(r.d||'')}" placeholder="City, ST or lat, lon" autocomplete="off"></label>
+   <label>Via (optional, separate with ;)<input id="pV" list="pcities" value="${esc(r.via||'')}" placeholder="e.g. Memphis, TN"></label>
+   <div><label>Roads to plan for</label><div class="seg" style="margin-top:3px"><button data-proad="m" class="${(r.road||'m')==='m'?'on':''}">Interstate / multilane</button><button data-proad="t" class="${r.road==='t'?'on':''}">Two-lane</button></div></div>
+   <label>Escort cost per car ($/mile)<input id="pRate" inputmode="decimal" value="${esc(set.escortRate??2.25)}" style="max-width:110px"></label>
+   <label>Fee if unknown ($/state)<input id="pFee" inputmode="decimal" value="${esc(set.defFee??50)}" style="max-width:110px"></label>
+  </div></div>`;
+  if(rep.need){el.innerHTML=h+`<div class="card">${pmap(null)}<p class="small muted">Enter an origin and destination to see each state on the route and what it requires for this load.</p></div>`;return}
+  if(rep.err){el.innerHTML=h+`<div class="warn err">${esc(rep.err)}</div><div class="card">${pmap(null)}</div>`;return}
+  const T=rep.tot,R=rep.R;
+  h+=`<div class="keys">
+   <div class="key"><small>Route</small><b>${Math.round(T.mi).toLocaleString()} mi</b><em class="muted">${rep.rows.length} state${rep.rows.length>1?'s':''}</em></div>
+   <div class="key ${T.permits?'slab':''}"><small>Permits needed</small><b>${T.permits} of ${rep.rows.length}</b></div>
+   <div class="key"><small>Superload / special review</small><b class="${T.sup?'ov':''}">${T.sup?T.sup+' state'+(T.sup>1?'s':''):'none'}</b></div>
+   <div class="key"><small>Most escorts in one state</small><b>${T.maxEsc}${T.police?' + police':''}</b></div>
+   <div class="key"><small>Permit fees (est.)</small><b>${money(T.fee)}</b><em class="muted">${T.feeEst?'some states use your default':'from state fee schedules'}</em></div>
+   <div class="key"><small>Escort cost (est.)</small><b>${money(T.esc)}</b><em class="muted">at $${(+(set.escortRate??2.25)).toFixed(2)}/mi per car</em></div></div>
+  <div class="card pgrid"><div>${pmap(rep)}<div class="plegend small"><span class="pst sup"><i></i>Superload</span><span class="pst pm"><i></i>Permit needed</span><span class="pst ok"><i></i>Legal</span><span class="muted">Schematic map of the main truck routes</span></div></div>
+   <div class="small"><h2>Highways</h2>${R.places.map((p,i)=>`<div>${i===0?'<b>A</b>':i===R.places.length-1?'<b>B</b>':'<b>'+i+'</b>'} ${esc(p.name)}, ${p.st}${p.approxSt?' <span class="muted">(state estimated)</span>':''}</div>`).join('')}<p style="margin:8px 0 0">${R.routes.map(x=>`${esc(x.rt)} <span class="muted">${Math.round(x.mi)} mi</span>`).join(' → ')}</p></div></div>
+  <div class="card"><h2>State by state <span class="small muted">${rep.road==='t'?'two-lane':'Interstate / multilane'} escort rules</span></h2><div class="scroll"><table class="ptbl"><thead><tr><th>State</th><th class="r">Miles</th><th>Permit</th><th>Why</th><th>Escorts</th><th>Superload / review</th><th>Travel</th><th class="r">Fee (est.)</th><th></th></tr></thead><tbody>
+  ${rep.rows.map(x=>{const t=PSTAT(x);return`<tr class="p-${t}"><td><b>${x.st}</b> <span class="small muted">${esc(x.r.n)}</span>${x.r.edited?' <span class="small pm">edited</span>':''}${x.added?' <span class="small muted">added</span>':''}</td>
+   <td class="r">${Math.round(x.mi)}</td><td>${x.os&&x.ow?'<b class="pm">Oversize + overweight</b>':x.os?'<b class="pm">Oversize</b>':x.ow?'<b class="pm">Overweight</b>':'<span class="muted">Not needed</span>'}</td>
+   <td class="small wrap">${esc([...x.why,...(x.ow?['over legal weight (see above)']:[])].join('; '))||'<span class="muted">within legal limits</span>'}</td>
+   <td class="small wrap">${escTxt(x)}${x.trig.length&&(x.os||x.ow)?`<br><span class="muted">${esc(x.trig.join('; '))}</span>`:''}</td>
+   <td class="small wrap">${x.sup.length?`<b class="ov">${esc(x.sup.join('; '))}</b>`:'<span class="muted">no</span>'}</td>
+   <td class="small wrap">${x.os||x.ow?esc(x.r.t):'<span class="muted">–</span>'}</td>
+   <td class="r">${x.fee.amt?money(x.fee.amt)+(x.fee.est?' <span class="muted">est.</span>':''):'–'}</td>
+   <td><button class="ghost" data-pdrop="${x.st}" title="Leave this state out">Remove</button></td></tr>`}).join('')}
+  <tr class="tot"><td>Total</td><td class="r">${Math.round(T.mi).toLocaleString()}</td><td>${T.permits} permit${T.permits===1?'':'s'}</td><td></td><td></td><td></td><td></td><td class="r">${money(T.fee)}</td><td></td></tr></tbody></table></div>
+  <div class="addrow" style="margin-top:10px"><label>Add a state the route uses<select id="pAddSt">${Object.entries(PSTN).map(([k,v])=>`<option value="${k}">${k} – ${esc(v)}</option>`).join('')}</select></label><label>Miles in that state<input id="pAddMi" inputmode="numeric" placeholder="40"></label><button id="pAdd">Add or set miles</button>${(r.drop||[]).length||Object.keys(r.add||{}).length?`<button id="pResetAdj" class="ghost">Undo route edits (${[...(r.drop||[]).map(s=>'removed '+s),...Object.keys(r.add||{}).map(s=>'added '+s)].join(', ')})</button>`:''}</div></div>
+  <p class="small muted" style="margin:0">Planning estimate only. The route follows a simplified network of main truck highways, so the states and miles may differ from the route a state permit office approves, and bridges, construction and local roads aren't checked. Limits come from GAO's survey of state permit practices (GAO-15-235SP) and the Trinity Logistics Over-Dimensional Shipping Guide (June 2025); fees are filled in only where a state schedule was found, and the rest use your default. Confirm every move with each state's permit office before dispatch. <button class="ghost" id="pRules" style="padding:0 4px;min-height:0;text-decoration:underline">See or edit the state rules</button></p>`;
+  el.innerHTML=h}
+function permitCsv(c,rep){const rows=[['Configuration',c.name],['Origin',rep.R.places[0].name+', '+rep.R.places[0].st],['Destination',rep.R.places.at(-1).name+', '+rep.R.places.at(-1).st],['Width',fL(rep.M.w*12)],['Height',fL(rep.M.h*12)],['Length',fL(rep.M.l*12)],['Gross',fW(rep.M.wt)],[],
+  ['State','Miles','Permit','Why','Pilot cars','Height pole','Police escort','Superload','Travel restrictions','Fee estimate']];
+  rep.rows.forEach(x=>rows.push([x.st,Math.round(x.mi),x.os&&x.ow?'Oversize + overweight':x.os?'Oversize':x.ow?'Overweight':'None',[...x.why,...x.owWhy].join('; '),x.esc,x.pole?'yes':'',x.police?'yes':'',x.sup.join('; '),x.os||x.ow?x.r.t:'',x.fee.amt?Math.round(x.fee.amt)+(x.fee.est?' (est.)':''):'']));
+  rows.push([],['Planning estimate only; confirm with each state permit office.']);return rows.map(r=>r.map(csvq).join(',')).join('\n')}
+function renderPRules(q){const ov=S.permitRules||{};q=(q||'').toLowerCase();
+  return`<p class="small muted" style="margin:0">Used by the Permits tab. Heights and lengths are where a permit starts; superload values are where a state treats the move as a superload or needs special review. Escort triggers are written as <b>dimension&gt;feet:cars</b>, for example <code>w&gt;12:1, w&gt;14:2, h&gt;15:1, l&gt;100:1, ohr&gt;15:1</code>. Use <code>!</code> for a police escort (<code>w&gt;16:!</code>), prefix <code>m.</code> for Interstate-only or <code>t.</code> for two-lane-only rules, and <code>wt&gt;150000:1</code> for weight. Edits are saved with your data.</p>
+  <div class="scroll"><table class="ptbl"><thead><tr><th>State</th><th>Legal height</th><th>Legal trailer + load</th><th>Superload width</th><th>Superload height</th><th>Superload length</th><th class="r">Superload weight</th><th>Escort triggers</th><th>Travel restrictions</th><th class="r">Oversize fee $</th><th></th></tr></thead><tbody>
+  ${Object.keys(PRULES).filter(k=>!q||(k+' '+PRULES[k].n).toLowerCase().includes(q)).map(k=>{const r=ruleOf(k),su=r.sup||{};const ft=v=>v?lv(v*12):'';return`<tr><td><b>${k}</b> <span class="small muted">${esc(r.n)}</span>${ov[k]?' <span class="small pm">edited</span>':''}</td>
+   <td><input data-pr="h" data-st="${k}" value="${ft(r.h)}" style="width:72px"></td><td><input data-pr="sl" data-st="${k}" value="${ft(r.sl)}" style="width:72px"></td>
+   ${['w','h','l'].map(d=>`<td><input data-pr="sup.${d}" data-st="${k}" value="${ft(su[d])}" style="width:72px" placeholder="none"></td>`).join('')}
+   <td class="r"><input data-pr="sup.wt" data-st="${k}" value="${su.wt?wv(su.wt):''}" style="width:96px;text-align:right" placeholder="none"></td>
+   <td><input data-pr="e" data-st="${k}" value="${esc(r.e)}" style="min-width:340px"></td><td><input data-pr="t" data-st="${k}" value="${esc(r.t)}" style="min-width:320px"></td>
+   <td class="r"><input data-pr="fee" data-st="${k}" value="${r.f?.os??''}" style="width:70px;text-align:right" placeholder="default"></td>
+   <td>${ov[k]?`<button class="ghost" data-prreset="${k}">Reset</button>`:''}</td></tr>`}).join('')}</tbody></table></div>`}
+app.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset,c=cur();
+  if(d.proad)return commit(()=>{c.route={...(c.route||{}),road:d.proad}});
+  if(d.pdrop)return commit(()=>{const r=c.route;r.drop=[...new Set([...(r.drop||[]),d.pdrop])];if(r.add)delete r.add[d.pdrop]});
+  if(d.prreset)return commit(()=>{delete S.permitRules[d.prreset]});
+  switch(t.id){
+    case'pSwap':return commit(()=>{const r=c.route||{};c.route={...r,o:r.d||'',d:r.o||''}});
+    case'pOpen':ui.view='config';return render();
+    case'pRules':ui.view='inv';ui.inv='prules';return render();
+    case'pCsv':{const rep=permitReport(c);if(rep.rows)offer(c.name.replace(/[^\w\- ]+/g,'')+' permits.csv',permitCsv(c,rep));return}
+    case'pAdd':{const st=$('#pAddSt').value,mi=parseFloat($('#pAddMi').value);if(!(mi>0))return flash('Enter the miles in that state');return commit(()=>{const r=c.route;r.add={...(r.add||{}),[st]:Math.round(mi)};r.drop=(r.drop||[]).filter(s=>s!==st)})}
+    case'pResetAdj':return commit(()=>{c.route.drop=[];c.route.add={}});
+  }});
+app.addEventListener('change',e=>{const t=e.target,d=t.dataset,c=cur();
+  if(t.id==='pCfg'){ui.cfg=t.value;ui.sel=null;return render()}
+  if(t.id==='pO'||t.id==='pD'||t.id==='pV'){const k={pO:'o',pD:'d',pV:'via'}[t.id];return commit(()=>{c.route={road:'m',...(c.route||{}),[k]:t.value.trim(),drop:[],add:{}}})}
+  if(t.id==='pRate'||t.id==='pFee'){const v=parseFloat(t.value);if(!(v>=0))return render();return commit(()=>{S.permitSet={...(S.permitSet||{}),[t.id==='pRate'?'escortRate':'defFee']:v}})}
+  if(d.pr){const st=d.st,k=d.pr;let v;const raw=t.value.trim();
+    if(k==='e'||k==='t')v=raw;else if(k==='fee')v=raw===''?null:parseFloat(raw);else if(k==='sup.wt')v=raw===''?null:pW(raw);else{const i=raw===''?null:pL(raw);v=i==null?null:Math.round(i)/12}
+    if(typeof v==='number'&&!(v>=0))return render();if((k==='h'||k==='sl')&&!v)return render();
+    if(k==='e'){const bad=parseEsc(v).filter(x=>x.bad);if(bad.length){flash('Not understood: '+bad.map(x=>x.bad).join(', '));return render()}}
+    return commit(()=>{S.permitRules=S.permitRules||{};const o=S.permitRules[st]=S.permitRules[st]||{};
+      if(k.startsWith('sup.')){o.sup={...(o.sup||{})};const kk=k.slice(4);if(v==null){o.sup[kk]=0}else o.sup[kk]=v}
+      else if(k==='fee'){const base=PRULES[st].f||{};o.f=v==null?(PRULES[st].f||undefined):{...base,os:v};if(!o.f)delete o.f}
+      else o[k]=v})}
+});
 render();
 (async()=>{for(let k=0;k<40&&!window.claude?.use;k++)await new Promise(r=>setTimeout(r,100));if(!window.claude?.use)return;try{ART=await window.claude.use('artifact')}catch(e){ART=null}try{DL=await window.claude.use('downloads')}catch(e){DL=null}paintSave()})();
 }
